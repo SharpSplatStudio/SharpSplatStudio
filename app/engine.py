@@ -734,6 +734,7 @@ class Library:
         except BaseException:
             shutil.rmtree(d, ignore_errors=True)
             raise
+        return e
 
     def add_stitch(self, items: list[tuple[BinaryIO, str, str]], name: str = "", folder: str = "") -> Entry:
         """Create a multi-photo panorama scene (2-8 overlapping photos rotated from the same spot)."""
@@ -773,7 +774,6 @@ class Library:
         except Exception:
             shutil.rmtree(d, ignore_errors=True)
             raise
-        return e
 
     def delete(self, scene_id: str) -> None:
         """Stage rename before rmtree so locked files on Windows abort cleanly without partial deletion."""

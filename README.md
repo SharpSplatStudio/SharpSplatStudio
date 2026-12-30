@@ -14,31 +14,30 @@
 
 ## Live 3D Export Demos
 
-Real video exports generated directly inside SharpSplatStudio (A-to-B camera walkthrough, single-photo sway parallax, and 360° panorama orbit):
-
-<p align="center">
-  <img src="docs/demo-walkthrough-3d.gif" width="72%" alt="Walking through a single-photo 3D Gaussian Splat (A-to-B export)"><br>
-  <sub><b>Walking through a single photo</b> — A-to-B round-trip export (SHARP + GeoCalib, 8.2 s on RTX)</sub>
-</p>
+Real video exports generated directly inside SharpSplatStudio:
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/demo-photo-3d.gif" alt="Single-photo 3D Gaussian Splat sway export"><br>
-      <sub><b>Single photo → 3D</b> (Sway parallax export)</sub>
+      <img src="docs/demo-walkthrough-3d.gif" alt="Walking through a single-photo 3D Gaussian Splat (A-to-B export)"><br>
+      <sub><b>Walking through a single photo</b> — A-to-B round-trip export (SHARP + GeoCalib, 8.2 s on RTX)</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/demo-360-3d.gif" alt="360 panorama 3D Gaussian Splat orbit export"><br>
-      <sub><b>360° Panorama → 3D</b> (SHARP + DA360 depth alignment, CC0 panorama by Poly Haven)</sub>
+      <img src="docs/demo-photo-3d.gif" alt="Single-photo 3D Gaussian Splat sway export"><br>
+      <sub><b>Single photo → 3D</b> — Sway parallax export</sub>
     </td>
   </tr>
 </table>
 
 <details>
-<summary><b>More screenshots (360° Mode &amp; DA360 Depth Map)</b></summary>
+<summary><b>More screenshots &amp; 360° demo (360° Mode, DA360 Depth Map &amp; Orbit export)</b></summary>
 <p align="center">
   <img src="docs/ui-360.jpg" width="49%" alt="360° Mode UI">
   <img src="docs/ui-da360-map.jpg" width="49%" alt="DA360 Depth Map">
+</p>
+<p align="center">
+  <img src="docs/demo-360-3d.gif" width="65%" alt="360 panorama 3D Gaussian Splat orbit export"><br>
+  <sub><b>360° Panorama → 3D</b> (SHARP + DA360 depth alignment, CC0 panorama by Poly Haven)</sub>
 </p>
 </details>
 

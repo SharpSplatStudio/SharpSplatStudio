@@ -44,7 +44,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from PIL import Image, ImageFilter  # noqa: E402
 
-from engine import EXTENSIONS, Engine, Library, export_splat, find_gsbox, read_photo_info, stretch_splat  # noqa: E402
+from engine import EXTENSIONS, Engine, Library, export_splat, find_gsbox, read_photo_info, resolve_library_dir, stretch_splat  # noqa: E402
 
 APP_NAME = "SharpSplatStudio"
 DEFAULT_PORT = 47815  # fixed port so browser localStorage persists UI preferences
@@ -87,7 +87,7 @@ def _notify_already_running() -> None:
     ctypes.windll.user32.MessageBoxW(None, text, APP_NAME, 0x40 | 0x10000)
 
 
-_LIBRARY_PATH = Path(os.environ.get("SHARP_SPLAT_STUDIO_LIBRARY") or BASE_DIR / "library")
+_LIBRARY_PATH = resolve_library_dir(BASE_DIR)
 if __name__ == "__main__" and _already_running(_LIBRARY_PATH):
     _notify_already_running()
     sys.exit(0)
@@ -242,6 +242,83 @@ async def save_settings_360(req: Request):
     if not isinstance(data, dict):
         raise HTTPException(400, "Ajustes no válidos")
     return engine.set_settings_360(data)
+
+
+def _validate_library_target(raw_path: str) -> Path:
+    raw = (raw_path or "").strip()
+    if not raw:
+        raise ValueError("Indica una ruta de carpeta válida")
+    target = Path(raw).expanduser()
+    if not target.is_absolute():
+        raise ValueError("La ruta de la biblioteca debe ser absoluta")
+    resolved = target.resolve()
+    for forbidden in ("app", "models", ".venv", "tools", "installer"):
+        sub = (BASE_DIR / forbidden).resolve()
+        if resolved == sub or sub in resolved.parents:
+            raise ValueError("No puedes usar una carpeta interna del programa como biblioteca")
+    try:
+        resolved.mkdir(parents=True, exist_ok=True)
+        probe = resolved / f".write_test_{uuid.uuid4().hex[:8]}"
+        probe.write_bytes(b"")
+        probe.unlink(missing_ok=True)
+    except OSError as exc:
+        raise ValueError(f"No se puede escribir en esa carpeta: {exc}") from exc
+    return resolved
+
+
+@app.get("/api/settings")
+def get_settings():
+    return {
+        "library_dir": str(lib.root),
+        "default_library_dir": str(BASE_DIR / "library"),
+        "settings_photo": engine.settings_photo,
+        "settings_360": engine.settings_360,
+    }
+
+
+@app.post("/api/settings")
+async def save_settings(req: Request):
+    global lib
+    data = await req.json()
+    if not isinstance(data, dict):
+        raise HTTPException(400, "Ajustes no válidos")
+    with _library_errors():
+        if "settings_photo" in data:
+            if not isinstance(data["settings_photo"], dict):
+                raise ValueError("Ajustes no válidos")
+            engine.set_settings_photo(data["settings_photo"])
+        if "library_dir" in data:
+            target = _validate_library_target(str(data["library_dir"]))
+            if target.resolve() != lib.root.resolve():
+                new_lib = Library(target)
+                engine.switch_library(new_lib)
+                lib = new_lib
+                for entry in reversed(lib.list_all()):
+                    if entry.status in ("queued", "processing"):
+                        entry.status = "queued"
+                        lib.save(entry)
+                        engine.enqueue(entry.id)
+    return get_settings()
+
+
+@app.post("/api/pick_folder")
+async def pick_folder():
+    """Open native folder picker dialog via pywebview (returns empty path when headless)."""
+    def _choose() -> str:
+        try:
+            import webview
+
+            win = webview.windows[0] if webview.windows else None
+        except Exception:
+            win = None
+        if win is None:
+            return ""
+        res = win.create_file_dialog(webview.FileDialog.FOLDER, directory=str(lib.root))
+        if not res:
+            return ""
+        return str(res if isinstance(res, str) else res[0])
+
+    return {"path": await asyncio.to_thread(_choose)}
 
 
 @app.post("/api/reprocess360/{scene_id}")

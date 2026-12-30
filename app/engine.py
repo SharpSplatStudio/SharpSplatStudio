@@ -67,6 +67,23 @@ def models_dir(base: Path) -> Path:
     return Path(os.environ.get("SHARP_SPLAT_STUDIO_MODELS") or base / "models")
 
 
+def resolve_library_dir(base: Path) -> Path:
+    """Resolve active library folder: env var > settings.json library_dir > base/library."""
+    env_lib = os.environ.get("SHARP_SPLAT_STUDIO_LIBRARY")
+    if env_lib:
+        return Path(env_lib)
+    try:
+        cfg = json.loads((base / "settings.json").read_text(encoding="utf-8-sig"))
+        raw = str(cfg.get("library_dir") or "").strip()
+        if raw:
+            p = Path(raw)
+            if p.is_absolute():
+                return p
+    except Exception:
+        pass
+    return base / "library"
+
+
 def missing_models(models: Path) -> list[str]:
     """Return model/metadata filenames not yet present (or empty) in models/."""
     return [name for name in MODEL_FILES if not ((p := models / name).is_file() and p.stat().st_size > 0)]
@@ -1419,6 +1436,7 @@ class Engine:
         disk_cfg = self._read_settings()
         self.choice = disk_cfg.get("engine", "auto")
         self.settings_360 = sphere.normalize_360_settings(disk_cfg.get("settings_360"))
+        self.settings_photo = normalize_photo_settings(disk_cfg.get("settings_photo"))
         self._cache_360: dict | None = None  # last 360 scene in RAM for fast re-alignment
         self.queue: queue.Queue = queue.Queue()
         self.status = "starting"  # starting | loading | preparing | benchmarking | ready | error
@@ -1512,6 +1530,8 @@ class Engine:
             "gsbox": find_gsbox(self.base) is not None,
             "missing_models": missing_models(self.models),
             "settings_360": self.settings_360,
+            "settings_photo": self.settings_photo,
+            "library_dir": str(self.library.root),
         }
 
     def enqueue(self, scene_id: str) -> None:
@@ -1526,6 +1546,19 @@ class Engine:
         self.settings_360 = sphere.normalize_360_settings(data)
         self._save_settings(settings_360=self.settings_360)
         return self.settings_360
+
+    def set_settings_photo(self, data: dict) -> dict:
+        self.settings_photo = normalize_photo_settings(data)
+        self._save_settings(settings_photo=self.settings_photo)
+        return self.settings_photo
+
+    def switch_library(self, new_lib: Library) -> None:
+        if self.active or not self.queue.empty():
+            raise FileExistsError("Espera a que terminen las escenas en proceso antes de cambiar la biblioteca")
+        self._wait_post()
+        self._cache_360 = None
+        self.library = new_lib
+        self._save_settings(library_dir=str(new_lib.root))
 
     def drop_cache(self, scene_id: str) -> None:
         if self._cache_360 and self._cache_360.get("id") == scene_id:
@@ -1932,7 +1965,7 @@ class Engine:
 
     def _predict_stitch(self, e: Entry, folder: Path) -> tuple[float, int, int, float, str, tuple[int, float, float, float]]:
         """Stitch 2-8 overlapping same-spot photos into one 3D splat using pure-rotation alignment."""
-        cfg = normalize_photo_settings(e.settings_photo)
+        cfg = normalize_photo_settings(e.settings_photo or self.settings_photo)
         e.settings_photo = cfg
         paths = [folder / f for f in e.stitch_files]
         images: list[np.ndarray] = []
@@ -2066,7 +2099,7 @@ class Engine:
                     e.seconds = round(time.time() - t0, 1)
                     e.status = "ready"
                 else:
-                    cfg_p = normalize_photo_settings(e.settings_photo)
+                    cfg_p = normalize_photo_settings(e.settings_photo or self.settings_photo)
                     e.settings_photo = cfg_p
                     ndc, f_px, w, h, f35, src_f = self._infer_photo(img_path, e.focal_35mm, e.focal_source, cfg_p)
                     e.focal_35mm, e.focal_source = f35, src_f

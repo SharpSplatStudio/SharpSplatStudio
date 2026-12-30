@@ -1,5 +1,5 @@
 #define AppName "SharpSplatStudio"
-#define AppVersion "1.0.0"
+#define AppVersion "2026.12.30"
 #define AppPublisher "SharpSplatStudio"
 #define AppURL "https://github.com/SharpSplatStudio/SharpSplatStudio"
 

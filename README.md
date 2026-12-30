@@ -67,7 +67,7 @@ Real video exports generated directly inside SharpSplatStudio from a single 2D p
 
 ## Install on Windows
 
-1. Download **`SharpSplatStudio-Setup-1.0.0.exe`** from the [**Latest Release**](https://github.com/SharpSplatStudio/SharpSplatStudio/releases/latest).
+1. Download **`SharpSplatStudio-Setup-*.exe`** from the [**Latest Release**](https://github.com/SharpSplatStudio/SharpSplatStudio/releases/latest).
 2. Run the installer — no administrator privileges required. It sets up everything automatically, detects your GPU, downloads the AI models (~1.5 GB, once), and adds Desktop, Start Menu, and *Send To* shortcuts.
 3. Open **SharpSplatStudio** and drop a photo!
 

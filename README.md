@@ -14,13 +14,18 @@
 
 ## Live 3D Export Demos
 
-Real video exports generated directly inside SharpSplatStudio (single photo on the left, 360° equirectangular panorama with DA360 depth alignment on the right):
+Real video exports generated directly inside SharpSplatStudio (A-to-B camera walkthrough, single-photo sway parallax, and 360° panorama orbit):
+
+<p align="center">
+  <img src="docs/demo-walkthrough-3d.gif" width="72%" alt="Walking through a single-photo 3D Gaussian Splat (A-to-B export)"><br>
+  <sub><b>Walking through a single photo</b> — A-to-B round-trip export (SHARP + GeoCalib, 8.2 s on RTX)</sub>
+</p>
 
 <table>
   <tr>
     <td align="center" width="50%">
       <img src="docs/demo-photo-3d.gif" alt="Single-photo 3D Gaussian Splat sway export"><br>
-      <sub><b>Single photo → 3D</b> (SHARP + GeoCalib focal estimation, 7.5 s on RTX)</sub>
+      <sub><b>Single photo → 3D</b> (Sway parallax export)</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/demo-360-3d.gif" alt="360 panorama 3D Gaussian Splat orbit export"><br>

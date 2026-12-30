@@ -36,6 +36,7 @@ from PIL import Image, ImageCms, ImageOps
 
 import focal
 import sphere
+import stitch
 
 LOG = logging.getLogger("sharp_splat_studio")
 Image.MAX_IMAGE_PIXELS = 200_000_000  # Pillow warns here and rejects above 2x (400 MP)
@@ -508,6 +509,7 @@ class Entry:
     settings_360: dict = field(default_factory=dict)
     settings_photo: dict = field(default_factory=dict)
     has_da360_map: bool = False
+    stitch_files: list[str] = field(default_factory=list)
 
 
 _FORBIDDEN = set('<>:"/\\|?*')
@@ -730,6 +732,45 @@ class Library:
                 e.focal_source = src_f
             self.save(e, d)
         except BaseException:
+            shutil.rmtree(d, ignore_errors=True)
+            raise
+
+    def add_stitch(self, items: list[tuple[BinaryIO, str, str]], name: str = "", folder: str = "") -> Entry:
+        """Create a multi-photo panorama scene (2-8 overlapping photos rotated from the same spot)."""
+        if len(items) < stitch.MIN_STITCH_PHOTOS:
+            raise ValueError("Se necesitan al menos 2 fotos para unir")
+        if len(items) > stitch.MAX_STITCH_PHOTOS:
+            raise ValueError(f"Se pueden unir como máximo {stitch.MAX_STITCH_PHOTOS} fotos")
+        scene_id = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
+        parent = self._collection(folder) if folder else self.root
+        d = parent / f"{_DELETING_PREFIX}{scene_id}"
+        d.mkdir(parents=True)
+        try:
+            saved: list[str] = []
+            for idx, (stream, _, ext) in enumerate(items):
+                ext = (ext or ".jpg").lower()
+                fname = f"part_{idx:02d}{ext}"
+                with open(d / fname, "wb") as out:
+                    shutil.copyfileobj(stream, out, length=1024 * 1024)
+                saved.append(fname)
+            first = d / saved[0]
+            w = h = 0
+            try:
+                w, h = create_thumbnail(first, d / "thumb.jpg")
+            except Exception as exc:  # noqa: BLE001
+                raise ValueError(f"No se pudo leer la primera foto: {exc}") from exc
+            clean_name = " ".join((name or "").split()) or f"{items[0][1]} (+{len(items) - 1})"
+            e = Entry(
+                id=scene_id, name=clean_name, file=saved[0], created=time.time(),
+                width=w, height=h, folder=folder, original_name=clean_name,
+                stitch_files=saved,
+            )
+            self.save(e, d)
+            with self._lock:
+                _retry_fs(lambda: d.rename(parent / scene_id))
+                self._version += 1
+            return e
+        except Exception:
             shutil.rmtree(d, ignore_errors=True)
             raise
         return e
@@ -1889,6 +1930,96 @@ class Engine:
             if self.status == "ready":
                 self.detail = prev_detail
 
+    def _predict_stitch(self, e: Entry, folder: Path) -> tuple[float, int, int, float, str, tuple[int, float, float, float]]:
+        """Stitch 2-8 overlapping same-spot photos into one 3D splat using pure-rotation alignment."""
+        cfg = normalize_photo_settings(e.settings_photo)
+        e.settings_photo = cfg
+        paths = [folder / f for f in e.stitch_files]
+        images: list[np.ndarray] = []
+        focals_px: list[float] = []
+        focals_35: list[float] = []
+        sources: list[str] = []
+        prev_detail = self.detail
+        try:
+            self.detail = f"Uniendo {len(paths)} fotos · alineando…"
+            for p in paths:
+                im = open_rgb(p)
+                w, h = im.size
+                f35, src_f = read_exif_focal(p)
+                if f35 is None and not MOCK_MODE and focal.is_available(self.models):
+                    est = focal.estimate_focal_35mm(im, self.models)
+                    if est is not None:
+                        f35, src_f = est, "geocalib"
+                f35_val = float(f35 or 30.0)
+                f_px = convert_focallength(w, h, f35_val)
+                arr = np.asarray(im)
+                if cfg["enhance"] != "none":
+                    arr = sphere.enhance_image(arr, cfg["enhance"])
+                if cfg["deblur"] != "none":
+                    arr = sphere.deblur_image(arr, cfg["deblur"])
+                images.append(arr)
+                focals_px.append(f_px)
+                focals_35.append(f35_val)
+                sources.append(src_f)
+
+            if MOCK_MODE:
+                try:
+                    rotations, ref_idx = stitch.estimate_rotations(images, focals_px, e.stitch_files)
+                except stitch.StitchError:
+                    # Synthetic flat-color test images have no SIFT keypoints; use evenly spaced rotations.
+                    ref_idx = len(images) // 2
+                    rotations = []
+                    for i in range(len(images)):
+                        ang = math.radians((i - ref_idx) * 20.0)
+                        c, s = math.cos(ang), math.sin(ang)
+                        rotations.append(np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]], dtype=np.float64))
+            else:
+                rotations, ref_idx = stitch.estimate_rotations(images, focals_px, e.stitch_files)
+
+            faces = stitch.build_stitch_faces(images, focals_px, rotations)
+            dst_spz = folder / "splat.spz"
+            if MOCK_MODE:
+                f_ref, w_ref, h_ref, stats = self._predict_mock(paths[ref_idx], dst_spz, focals_35[ref_idx])
+                return f_ref, w_ref, h_ref, focals_35[ref_idx], sources[ref_idx], stats
+
+            face_s = self._dev_timing("face", (3.2, 4.8, 38.0))
+            merge_s = self._dev_timing("merge360", (9.0, 10.0, 12.0))
+            gaussians: list[dict[str, np.ndarray]] = []
+            fut = None
+            for i, (face, img_arr) in enumerate(zip(faces, images), 1):
+                self.detail = f"Uniendo fotos · {i}/{len(faces)}"
+                self._set_eta_phase(face_s, (len(faces) - i) * face_s + merge_s)
+                tf = time.time()
+                ndc = self._session.infer(resize_input(img_arr), face.f_px / face.width)
+                if fut is not None:
+                    gaussians.append(fut.result())
+                fut = self._post.submit(unproject_gaussians, ndc, face.f_px, face.width, face.height)
+                self._record_timing("face", time.time() - tf)
+                face_s = self._dev_timing("face", (3.2, 4.8, 38.0))
+            if fut is not None:
+                gaussians.append(fut.result())
+
+            self.detail = "Uniendo fotos · fusionando en 3D…"
+            self._set_eta_phase(merge_s, 0.0)
+            tm = time.time()
+            gs_in = [clean_stretched_edges(g) for g in gaussians] if cfg.get("clean_edges") else gaussians
+            met = sphere.merge_sphere(
+                faces, gs_in, None, _quat_from_rot,
+                alignment="overlap",
+            )
+            self._backup_prev_splat(dst_spz)
+            save_spz(met, dst_spz)
+            self._record_timing("merge360", time.time() - tm)
+            # Update primary file & thumbnail to the central reference photo
+            e.file = e.stitch_files[ref_idx]
+            with suppress(Exception):
+                create_thumbnail(paths[ref_idx], folder / "thumb.jpg")
+            h_ref, w_ref = images[ref_idx].shape[:2]
+            return focals_px[ref_idx], w_ref, h_ref, focals_35[ref_idx], sources[ref_idx], depth_stats(met["mean_vectors"][:, 2])
+        finally:
+            if self.status == "ready":
+                self.detail = prev_detail
+
     def _process(self, scene_id: str) -> None:
         with self.library._lock:
             e = self.library.get(scene_id)
@@ -1904,34 +2035,44 @@ class Engine:
             e.status, e.error = "processing", ""
             self.library.save(e)
             img_path = folder / e.file
-            info_s = sphere.detect_sphere(img_path, size=(e.width, e.height) if e.width and e.height else None,
-                                          allow_2to1=e.is_sphere)
-            if info_s is not None:
+            if e.stitch_files:
                 self._wait_post()
-                f_px, w, h, (n, dmin, dfocus, dmax), has_map = self._predict_sphere(e, img_path, folder, info_s)
-                e.is_sphere = True
-                e.has_da360_map = has_map
+                f_px, w, h, f35, src_f, (n, dmin, dfocus, dmax) = self._predict_stitch(e, folder)
                 e.focal_px, e.width, e.height = f_px, w, h
-                e.n_gaussians, e.depth_min, e.depth_focus, e.depth_max = n, dmin, dfocus, dmax
-                e.splat = "splat.spz"
-                e.seconds = round(time.time() - t0, 1)
-                e.status = "ready"
-            elif MOCK_MODE:
-                self._wait_post()
-                f_px, w, h, (n, dmin, dfocus, dmax) = self._predict_mock(img_path, folder / "splat.spz", e.focal_35mm)
-                e.focal_px, e.width, e.height = f_px, w, h
+                e.focal_35mm, e.focal_source = f35, src_f
                 e.n_gaussians, e.depth_min, e.depth_focus, e.depth_max = n, dmin, dfocus, dmax
                 e.splat = "splat.spz"
                 e.seconds = round(time.time() - t0, 1)
                 e.status = "ready"
             else:
-                cfg_p = normalize_photo_settings(e.settings_photo)
-                e.settings_photo = cfg_p
-                ndc, f_px, w, h, f35, src_f = self._infer_photo(img_path, e.focal_35mm, e.focal_source, cfg_p)
-                e.focal_35mm, e.focal_source = f35, src_f
-                self._wait_post()
-                self._last_post = self._post.submit(self._finalize, e, folder, ndc, f_px, w, h, t0, cfg_p["clean_edges"])
-                delegated = True
+                info_s = sphere.detect_sphere(img_path, size=(e.width, e.height) if e.width and e.height else None,
+                                              allow_2to1=e.is_sphere)
+                if info_s is not None:
+                    self._wait_post()
+                    f_px, w, h, (n, dmin, dfocus, dmax), has_map = self._predict_sphere(e, img_path, folder, info_s)
+                    e.is_sphere = True
+                    e.has_da360_map = has_map
+                    e.focal_px, e.width, e.height = f_px, w, h
+                    e.n_gaussians, e.depth_min, e.depth_focus, e.depth_max = n, dmin, dfocus, dmax
+                    e.splat = "splat.spz"
+                    e.seconds = round(time.time() - t0, 1)
+                    e.status = "ready"
+                elif MOCK_MODE:
+                    self._wait_post()
+                    f_px, w, h, (n, dmin, dfocus, dmax) = self._predict_mock(img_path, folder / "splat.spz", e.focal_35mm)
+                    e.focal_px, e.width, e.height = f_px, w, h
+                    e.n_gaussians, e.depth_min, e.depth_focus, e.depth_max = n, dmin, dfocus, dmax
+                    e.splat = "splat.spz"
+                    e.seconds = round(time.time() - t0, 1)
+                    e.status = "ready"
+                else:
+                    cfg_p = normalize_photo_settings(e.settings_photo)
+                    e.settings_photo = cfg_p
+                    ndc, f_px, w, h, f35, src_f = self._infer_photo(img_path, e.focal_35mm, e.focal_source, cfg_p)
+                    e.focal_35mm, e.focal_source = f35, src_f
+                    self._wait_post()
+                    self._last_post = self._post.submit(self._finalize, e, folder, ndc, f_px, w, h, t0, cfg_p["clean_edges"])
+                    delegated = True
         except Exception as exc:  # noqa: BLE001
             if self._closing:
                 e.status = "queued"

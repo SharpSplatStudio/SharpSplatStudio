@@ -34,6 +34,7 @@ os.environ["SHARP_SPLAT_STUDIO_LIBRARY"] = str(Path(_TMP.name) / "lib")
 import engine  # noqa: E402
 import focal  # noqa: E402
 import sphere  # noqa: E402
+import stitch  # noqa: E402
 import studio  # noqa: E402
 
 # Isolate settings.json so tests never touch the workspace's real settings.json.
@@ -736,6 +737,66 @@ def _test_photo_enhancements(td: Path) -> None:
     assert abs(pinfo["gps"]["lat"] - 40.416667) < 1e-4 and abs(pinfo["gps"]["lon"] - (-3.7)) < 1e-4 and pinfo["gps"]["alt"] == 650.0
 
 
+def _test_multi_photo_stitch(td: Path) -> None:
+    """Verify same-spot pure-rotation recovery, non-overlap rejection, and end-to-end /api/stitch."""
+    import cv2
+
+    # Build a rich textured wide canvas and project 3 overlapping perspective cameras rotated in place (-22, 0, +22 deg).
+    rng = np.random.default_rng(99)
+    canvas = np.zeros((700, 1400, 3), dtype=np.uint8)
+    for _ in range(280):
+        x, y = int(rng.integers(20, 1380)), int(rng.integers(20, 680))
+        r = int(rng.integers(8, 36))
+        col = tuple(int(c) for c in rng.integers(40, 240, size=3))
+        if rng.random() < 0.5:
+            cv2.circle(canvas, (x, y), r, col, -1)
+        else:
+            cv2.rectangle(canvas, (x - r, y - r // 2), (x + r, y + r // 2), col, -1)
+
+    w, h, f_px = 480, 360, 420.0
+    K = np.array([[f_px, 0, w * 0.5], [0, f_px, h * 0.5], [0, 0, 1.0]], dtype=np.float64)
+    K_big = np.array([[f_px, 0, 700.0], [0, f_px, 350.0], [0, 0, 1.0]], dtype=np.float64)
+
+    def rot_y(deg: float) -> np.ndarray:
+        a = np.deg2rad(deg)
+        return np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]], dtype=np.float64)
+
+    angles = [-20.0, 0.0, 20.0]
+    views = []
+    for ang in angles:
+        R = rot_y(ang)  # camera -> world
+        H = K @ R.T @ np.linalg.inv(K_big)
+        views.append(cv2.warpPerspective(canvas, H, (w, h), flags=cv2.INTER_LINEAR))
+
+    rots, ref_idx = stitch.estimate_rotations(views, [f_px] * 3, ["left.jpg", "mid.jpg", "right.jpg"])
+    assert ref_idx == 1, f"expected central photo (1) as reference, got {ref_idx}"
+    for i, ang in enumerate(angles):
+        expected = rot_y(ang)
+        err_deg = np.rad2deg(np.arccos(np.clip((np.trace(rots[i].T @ expected) - 1) * 0.5, -1.0, 1.0)))
+        assert err_deg < 1.5, f"photo {i} rotation error too high: {err_deg:.2f} deg"
+
+    # Unrelated photo with no overlap must raise StitchError cleanly
+    unrelated = rng.integers(0, 255, size=(h, w, 3), dtype=np.uint8)
+    try:
+        stitch.estimate_rotations([views[0], unrelated], [f_px, f_px], ["a.jpg", "unrelated.jpg"])
+        raise AssertionError("should have rejected unrelated photo")
+    except stitch.StitchError as exc:
+        assert "solape" in str(exc).lower()
+
+    # End-to-end stitch upload + mock engine processing -> ready scene with stitch_files
+    uploads = []
+    for idx, v in enumerate(views):
+        buf = io.BytesIO()
+        Image.fromarray(v).save(buf, format="JPEG", quality=92)
+        buf.seek(0)
+        uploads.append(SimpleNamespace(filename=f"sweep_{idx}.jpg", file=buf))
+    res = studio.stitch_upload(uploads)
+    sid = res["id"]
+    _wait(lambda: (x := studio.lib.get(sid)) and x.status == "ready")
+    e = studio.lib.get(sid)
+    assert e and len(e.stitch_files) == 3 and not e.is_sphere and (studio.lib.scene_dir(sid) / "splat.spz").exists()
+
+
 def _test_model_download(td: Path) -> None:
     """Offline unit test for missing_models() and atomic download_models()."""
     mdir = td / "dl_models"
@@ -784,6 +845,7 @@ def main() -> None:
     _test_sphere()
     _test_sphere_advanced(td)
     _test_photo_enhancements(td)
+    _test_multi_photo_stitch(td)
     _test_model_download(td)
     _test_api_csrf_and_batch(td)
     _test_stretch_splat(td)

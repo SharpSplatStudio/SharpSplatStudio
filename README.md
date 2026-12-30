@@ -54,6 +54,7 @@ Real video exports generated directly inside SharpSplatStudio from a single 2D p
 ## What You Can Do
 
 - **Photos to 3D in seconds**: drop any regular photo (JPEG, PNG, HEIC, WebP, AVIF, JPEG XL, or camera RAW) and explore it in interactive 3D.
+- **Multi-photo panorama stitching**: combine 2–8 overlapping photos taken by rotating from the same spot into one wider 3D scene (with automatic overlap and parallax validation).
 - **Dedicated 360° mode**: flip the `Photos | 360°` switch to turn 360° panoramas into walkable 3D scenes with Street View–style mouse controls.
 - **Export and share anywhere**:
   - **MP4 videos** with preset motions (Orbit, Pan, Circle, Sway) or custom **A-to-B** camera paths.

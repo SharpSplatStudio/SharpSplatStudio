@@ -651,13 +651,14 @@ def _keep_covered_photo(face: Face, g: dict[str, np.ndarray], info: SphereInfo) 
     return {k: v[inside] for k, v in g.items()}
 
 
-def merge_sphere(faces: list[Face], gaussians: list[dict[str, np.ndarray]], info: SphereInfo,
+def merge_sphere(faces: list[Face], gaussians: list[dict[str, np.ndarray]], info: SphereInfo | None,
                  quat_from_rot, max_splats: int = MAX_SPLATS, *,
                  alignment: str = "overlap", disp_pano: np.ndarray | None = None,
                  grid_res: int = 8, detail: int = 0) -> dict[str, np.ndarray]:
     """Align per-face scales (DA360, overlap, or none), rotate to world, clip by Voronoi, and prune."""
-    # Remove hallucinated out-of-coverage splats before alignment and pruning.
-    gaussians = [_keep_covered_photo(f, g, info) for f, g in zip(faces, gaussians)]
+    # Remove hallucinated out-of-coverage splats before alignment and pruning (equirectangular only).
+    if info is not None:
+        gaussians = [_keep_covered_photo(f, g, info) for f, g in zip(faces, gaussians)]
     use_da360 = alignment == "da360" and disp_pano is not None
     use_overlap = alignment == "overlap" or (alignment == "da360" and disp_pano is None)
 

@@ -34,6 +34,7 @@
     <input id="file-picker" type="file" accept="image/*" multiple hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span id="add-label" data-i18n="add_photos">Añadir fotos</span>
   </label>
+  <button id="btn-stitch" class="btn subtle add-btn stitch-btn" type="button" data-i18n-title="stitch_btn_title" title="Combina 2 a 8 fotos con solape sacadas girando desde el mismo punto en una sola escena 3D."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="10" height="12" rx="2"/><rect x="11" y="6" width="10" height="12" rx="2"/></svg><span data-i18n="stitch_btn">Unir fotos (panorama)</span></button>
   <button id="engine-status" class="status" type="button" data-i18n="starting">Iniciando…</button>
 </aside>
 
@@ -163,6 +164,27 @@
       <div class="map-header"><h2 data-i18n="da360_map_title">Mapa de profundidad DA360</h2><button id="map-close" class="btn icon" type="button" data-i18n-aria="close" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
       <img id="map-img" data-i18n-alt="da360_map_title" alt="Mapa de profundidad DA360">
       <p class="muted" data-i18n="da360_map_legend">Rojo = cerca · Azul = lejos.</p>
+    </div>
+  </div>
+
+  <div id="stitch-modal" class="modal hidden">
+    <div class="dialog glass stitch-dialog">
+      <h2 data-i18n="stitch_title">Unir varias fotos en una escena 3D</h2>
+      <div class="stitch-guide">
+        <div class="stitch-rule ok"><strong data-i18n="stitch_do_title">✓ Qué fotos SÍ admite</strong><span data-i18n="stitch_do_desc">2 a 8 fotos con ~30 % de solape sacadas girando la cámara desde el mismo sitio (panorámica parcial, gran angular o barrido).</span></div>
+        <div class="stitch-rule no"><strong data-i18n="stitch_dont_title">✕ Qué fotos NO admite</strong><span data-i18n="stitch_dont_desc">Fotos caminando alrededor de un objeto o sacadas desde posiciones distintas (producen bordes dobles). Si hay desplazamiento lateral o falta solape, se avisará.</span></div>
+      </div>
+      <label class="btn subtle stitch-pick">
+        <input id="stitch-picker" type="file" accept="image/*" multiple hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="stitch_pick">Elegir fotos (2–8)</span>
+      </label>
+      <div id="stitch-list" class="stitch-list"></div>
+      <div class="actions">
+        <button id="stitch-clear" class="btn subtle" type="button" data-i18n="clear_all">Quitar todo</button>
+        <div class="spacer"></div>
+        <button id="stitch-close" class="btn subtle" type="button" data-i18n="cancel">Cancelar</button>
+        <button id="stitch-go" class="btn solid" type="button" disabled data-i18n="stitch_start">Unir y generar 3D</button>
+      </div>
     </div>
   </div>
 

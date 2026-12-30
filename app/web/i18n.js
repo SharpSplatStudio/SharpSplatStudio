@@ -14,6 +14,19 @@ const DICT = {
     lang_title: "Cambiar idioma (ES / EN)",
     add_photos: "Añadir fotos",
     add_360: "Añadir 360°",
+    stitch_btn: "Unir fotos (panorama)",
+    stitch_btn_title: "Combina 2 a 8 fotos con solape sacadas girando desde el mismo punto en una sola escena 3D.",
+    stitch_title: "Unir varias fotos en una escena 3D",
+    stitch_do_title: "✓ Qué fotos SÍ admite",
+    stitch_do_desc: "2 a 8 fotos con ~30 % de solape sacadas girando la cámara desde el mismo sitio (panorámica parcial, gran angular o barrido).",
+    stitch_dont_title: "✕ Qué fotos NO admite",
+    stitch_dont_desc: "Fotos caminando alrededor de un objeto o sacadas desde posiciones distintas (producen bordes dobles). Si hay desplazamiento lateral o falta solape, se avisará.",
+    stitch_pick: "Elegir fotos (2–8)",
+    stitch_empty: "Aún no has elegido fotos. Selecciona o suelta aquí entre 2 y 8 fotos.",
+    stitch_limit: "Máximo 8 fotos por escena.",
+    stitch_start: "Unir y generar 3D",
+    stitch_toast: "Uniendo {n} fotos en una escena 3D…",
+    stitch_badge: "{n} fotos",
     starting: "Iniciando…",
     empty_title_photos: "Suelta aquí tus fotos",
     empty_title_360: "Suelta aquí tus fotos 360°",
@@ -268,6 +281,19 @@ const DICT = {
     lang_title: "Switch language (ES / EN)",
     add_photos: "Add photos",
     add_360: "Add 360°",
+    stitch_btn: "Stitch photos (panorama)",
+    stitch_btn_title: "Combine 2–8 overlapping photos taken while rotating from the same spot into one 3D scene.",
+    stitch_title: "Stitch multiple photos into one 3D scene",
+    stitch_do_title: "✓ Supported photos",
+    stitch_do_desc: "2 to 8 overlapping photos (~30% overlap) taken by rotating the camera from the same spot (wide-angle sweep or partial panorama).",
+    stitch_dont_title: "✕ Not supported",
+    stitch_dont_desc: "Photos taken while walking around an object or from different camera positions (causes double edges). Sideways motion or missing overlap will be flagged.",
+    stitch_pick: "Choose photos (2–8)",
+    stitch_empty: "No photos selected yet. Pick or drop 2 to 8 overlapping photos here.",
+    stitch_limit: "Maximum 8 photos per stitched scene.",
+    stitch_start: "Stitch & generate 3D",
+    stitch_toast: "Stitching {n} photos into one 3D scene…",
+    stitch_badge: "{n} photos",
     starting: "Starting…",
     empty_title_photos: "Drop your photos here",
     empty_title_360: "Drop your 360° panoramas here",
@@ -545,7 +571,10 @@ export function translateBackendText(text) {
     .replace(/^Falta el modelo convertido/, "Missing converted model")
     .replace(/^360° · cara /, "360° · face ")
     .replace(/^360° · alineando profundidad/, "360° · aligning depth")
-    .replace(/^360° · fusionando caras/, "360° · merging faces");
+    .replace(/^360° · fusionando caras/, "360° · merging faces")
+    .replace(/^Uniendo fotos · fusionando en 3D…$/, "Stitching photos · merging 3D…")
+    .replace(/^Uniendo fotos · /, "Stitching photos · ")
+    .replace(/^Uniendo (\d+) fotos · alineando…$/, "Stitching $1 photos · aligning…");
 }
 
 export function applyDomTranslations() {

@@ -218,6 +218,24 @@ def upload(files: list[UploadFile] = File(...), folder: str = "", mode: str = "n
     return {"created": created, "rejected": rejected}
 
 
+@app.post("/api/stitch")
+def stitch_upload(files: list[UploadFile] = File(...), folder: str = "", name: str = ""):
+    if folder:
+        with _library_errors():
+            lib._collection(folder)
+    items = []
+    for f in files:
+        fname = Path(f.filename or "photo.jpg").name
+        ext = Path(fname).suffix.lower()
+        if ext not in EXTENSIONS:
+            raise HTTPException(400, f"Formato no compatible: {fname}")
+        items.append((f.file, Path(fname).stem, ext))
+    with _library_errors():
+        e = lib.add_stitch(items, name=name, folder=folder)
+    engine.enqueue(e.id)
+    return e.__dict__
+
+
 @app.post("/api/settings360")
 async def save_settings_360(req: Request):
     data = await req.json()

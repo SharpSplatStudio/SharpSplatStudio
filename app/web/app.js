@@ -535,7 +535,7 @@ async function api(url, opts) {
   if (!r.ok) {
     let msg = `Error ${r.status}`;
     try { msg = (await r.json()).detail || msg; } catch {}
-    throw new Error(msg);
+    throw new Error(translateBackendText(msg));
   }
   return r.json();
 }
@@ -619,7 +619,7 @@ function renderList() {
     let sub = [fmtDate(e.created), activeFolder === "*" && e.folder, vidLabel].filter(Boolean).map(escHtml).join(" · ");
     if (e.status === "queued") sub = t("queued");
     else if (e.status === "processing") sub = `<span class="amber">${t("processing")}</span>`;
-    else if (e.status === "error") sub = `<span class="err" title="${escHtml(e.error)}">Error</span><button type="button" data-retry="${e.id}">${t("retry")}</button><button type="button" data-remove="${e.id}">${t("remove")}</button>`;
+    else if (e.status === "error") sub = `<span class="err" title="${escHtml(translateBackendText(e.error))}">Error</span><button type="button" data-retry="${e.id}">${t("retry")}</button><button type="button" data-remove="${e.id}">${t("remove")}</button>`;
     card.innerHTML = `<img src="/library/${e.id}/thumb.jpg" alt="" loading="lazy" draggable="false" onerror="this.onerror=null;this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22/>'">
       <div class="txt"><span class="name truncate">${escHtml(e.name)}</span><span class="sub truncate">${sub}</span></div>`;
     list.appendChild(card);
@@ -719,7 +719,7 @@ function openScene(id) {
     $("#empty-state").classList.add("hidden");
     $("#loading-overlay").classList.remove("hidden");
     const etaCur = lastStatus?.current === e.id ? fmtEta(lastStatus.eta) : "";
-    $("#loading-text").textContent = e.status === "error" ? `Error: ${e.error}` : (etaCur ? `${t("generating_3d")} (${etaCur})` : t("generating_3d"));
+    $("#loading-text").textContent = e.status === "error" ? `Error: ${translateBackendText(e.error)}` : (etaCur ? `${t("generating_3d")} (${etaCur})` : t("generating_3d"));
     $("#loading-overlay .spinner").classList.toggle("hidden", e.status === "error");
   }
 }
@@ -748,7 +748,7 @@ async function refresh() {
       $("#file-picker").accept = acc;
       $("#stitch-picker").accept = acc;
     }
-    if (s.notice && s.notice !== lastEngineNotice) showToast(s.notice, true);
+    if (s.notice && s.notice !== lastEngineNotice) showToast(translateBackendText(s.notice), true);
     lastEngineNotice = s.notice;
     if (!$("#engine-modal").classList.contains("hidden")) renderEngineModal();
     if (editingName || (s.lib_v != null && s.lib_v === lastLibV && listSig)) return;

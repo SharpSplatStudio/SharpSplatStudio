@@ -558,21 +558,67 @@ export function t(key, vars) {
   return s;
 }
 
+const BACKEND_EXACT_EN = {
+  "No existe": "Not found",
+  "Ajustes no válidos": "Invalid settings",
+  "La foto no tiene coordenadas GPS": "This photo has no GPS coordinates",
+  "La escena no tiene miniatura": "Scene has no thumbnail",
+  "La escena aún no tiene splat": "Scene has no splat yet",
+  "No es una imagen JPEG o PNG": "Not a JPEG or PNG image",
+  "No se encontró ffmpeg": "ffmpeg not found",
+  "ffmpeg falló al codificar el vídeo": "ffmpeg failed to encode video",
+  "ffmpeg falló al crear el vídeo": "ffmpeg failed to create video",
+  "Hay una escena procesándose ahí; espera a que termine": "A scene is currently processing there; wait for it to finish",
+  "Windows no deja tocarla: cierra el vídeo, el Explorador o lo que tenga abiertos sus archivos": "Windows locked a file: close any video player, Explorer window, or app using it",
+  "Nombre no válido: escribe entre 1 y 120 caracteres": "Invalid name: enter 1 to 120 characters",
+  "Profundidad fuera de rango": "Depth out of range",
+  "Una PhotoSphere no tiene ajuste de profundidad": "360° scenes do not support depth stretching",
+  "No es una panorámica 360° (necesita proporción 2:1 o metadatos GPano)": "Not a 360° panorama (needs 2:1 aspect ratio or GPano metadata)",
+  "Se necesitan al menos 2 fotos para unir": "At least 2 photos are required to stitch",
+  "Se necesitan al menos 2 fotos para unir.": "At least 2 photos are required to stitch.",
+  "Esta escena no es una panorámica 360°": "This scene is not a 360° panorama",
+  "Usa los ajustes 360° para panorámicas": "Use 360° Settings for panoramas",
+  "Esta escena ya se está procesando": "This scene is already processing",
+  "Todos los modelos ya están descargados": "All models are already downloaded",
+  "El motor está ocupado; espera a que termine": "Engine is busy; wait for it to finish",
+  "El motor de cálculo se ha cerrado de golpe": "Compute engine closed unexpectedly",
+  "Cargando el modelo": "Loading model",
+  "Preparando descarga de modelos…": "Preparing model download…",
+  "Preparando el modelo para tu tarjeta gráfica (solo la primera vez)": "Compiling model for your GPU (first time only)",
+  "360° · preparando panorámica…": "360° · preparing panorama…",
+  "360° · calculando profundidad DA360…": "360° · computing DA360 depth…",
+  "360° · alineando y fusionando…": "360° · aligning and merging…",
+  "No se encontraron píxeles válidos en la panorámica": "No valid pixels found in panorama",
+  "Uniendo fotos · fusionando en 3D…": "Stitching photos · merging 3D…",
+  "Las fotos parecen sacadas desde posiciones distintas (se detectó desplazamiento lateral). Para unirlas, gira la cámara desde el mismo punto sin caminar.": "Photos appear to be taken from different camera positions (sideways motion detected). Rotate in place from the same spot without walking.",
+};
+
 export function translateBackendText(text) {
   if (!text || currentLang === "es") return text || "";
+  if (BACKEND_EXACT_EN[text]) return BACKEND_EXACT_EN[text];
   return text
-    .replace(/^Cargando el modelo$/, "Loading model")
-    .replace(/^Preparando descarga de modelos…$/, "Preparing model download…")
     .replace(/^Descargando /, "Downloading ")
     .replace(/^Midiendo /, "Benchmarking ")
     .replace(/^Preparando el motor/, "Preparing engine")
     .replace(/^No se pudo cargar el modelo:/, "Could not load model:")
     .replace(/^No se pudieron descargar los modelos:/, "Model download failed:")
     .replace(/^Falta el modelo convertido/, "Missing converted model")
+    .replace(/^Formato no compatible:/, "Unsupported format:")
+    .replace(/^Formato no admitido:/, "Unsupported format:")
+    .replace(/^Exportar a (\.\w+) requiere gsbox\.exe junto a la app$/, "Exporting to $1 requires gsbox.exe next to the app")
+    .replace(/^No existe la carpeta «(.+)»$/, 'Folder "$1" does not exist')
+    .replace(/^Ya existe «(.+)»$/, '"$1" already exists')
+    .replace(/^«(.+)» no está vacía: mueve o elimina antes sus escenas$/, '"$1" is not empty: move or delete its scenes first')
+    .replace(/^Nombre de carpeta no válido: «(.+?)»\..*$/, 'Invalid folder name: "$1"')
+    .replace(/^No se pudo leer la imagen:/, "Could not read image:")
+    .replace(/^No se pudo leer la primera foto:/, "Could not read first photo:")
+    .replace(/^Se pueden unir como máximo (\d+) fotos.*$/, "At most $1 photos can be stitched at once")
+    .replace(/^No hay suficiente solape para unir todas las fotos \(revisa: (.+?)\)\..*$/, "Not enough overlap to stitch all photos (check: $1). Use consecutive photos with ~30% overlap.")
+    .replace(/^No se pudo usar (.+?): se usa (.+?)(, mucho más lenta)?$/, (_, a, b, slow) => `Could not use ${a}: using ${b}${slow ? " (much slower)" : ""}`)
     .replace(/^360° · cara /, "360° · face ")
+    .replace(/^360° · antitrepidación /, "360° · deblurring ")
     .replace(/^360° · alineando profundidad/, "360° · aligning depth")
     .replace(/^360° · fusionando caras/, "360° · merging faces")
-    .replace(/^Uniendo fotos · fusionando en 3D…$/, "Stitching photos · merging 3D…")
     .replace(/^Uniendo fotos · /, "Stitching photos · ")
     .replace(/^Uniendo (\d+) fotos · alineando…$/, "Stitching $1 photos · aligning…");
 }

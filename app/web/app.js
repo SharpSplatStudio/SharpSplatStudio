@@ -639,6 +639,30 @@ function selectSingle(id) {
   openScene(id);
 }
 
+// Mouse wheel over the library list steps through scenes (debounced so fast scrolling stays smooth).
+let wheelOpenTimer = null;
+let lastWheelStep = 0;
+$("#scene-list").addEventListener("wheel", (ev) => {
+  if (exporting || editingName || !ev.deltaY) return;
+  const vis = visibleEntries();
+  if (vis.length < 2) return;
+  ev.preventDefault();
+  const now = performance.now();
+  if (now - lastWheelStep < 70) return;
+  lastWheelStep = now;
+  const idx = vis.findIndex((e) => e.id === selectedId);
+  const nextIdx = idx < 0 ? 0 : Math.min(vis.length - 1, Math.max(0, idx + Math.sign(ev.deltaY)));
+  if (nextIdx === idx) return;
+  const next = vis[nextIdx];
+  selectedId = next.id;
+  checkedIds = new Set([next.id]);
+  rangeAnchor = next.id;
+  updateSelectionUI();
+  document.querySelector(`.card[data-id="${CSS.escape(next.id)}"]`)?.scrollIntoView({ block: "nearest" });
+  clearTimeout(wheelOpenTimer);
+  wheelOpenTimer = setTimeout(() => { if (selectedId === next.id) openScene(next.id); }, 140);
+}, { passive: false });
+
 function idsToDelete() {
   return checkedIds.size ? [...checkedIds] : (current ? [current.id] : []);
 }

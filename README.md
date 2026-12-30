@@ -15,7 +15,7 @@
   &nbsp;·&nbsp;
   <a href="#controls--shortcuts">Controls</a>
   &nbsp;·&nbsp;
-  <a href="#for-developers--technical-details">Technical Details</a>
+  <a href="#technical-details">Technical Details</a>
 </p>
 
 <p align="center">
@@ -96,7 +96,7 @@ You can open this cheatsheet anytime inside the app via the **`ⓘ`** button in 
 
 ---
 
-## For Developers & Technical Details
+## Technical Details
 
 ### Architecture & AI Pipeline
 - **Zero-PyTorch runtime**: runs lightweight Python 3.13 + **ONNX Runtime** (NVIDIA TensorRT RTX EP, DirectML EP, or CPU) inside a dedicated worker subprocess with automatic fallback and GPU duty-cycle throttling.

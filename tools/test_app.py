@@ -145,6 +145,7 @@ def _test_library_edge_cases(td: Path) -> None:
     with mock.patch.object(studio.lib, "add", lambda f, n, *a, **k: 1 / 0 if n == "1" else real_add(f, n, *a, **k)):
         r = studio.upload(photos)
     assert [e["name"] for e in r["created"]] == ["0", "2"] and r["rejected"] == ["1.jpg"]
+    _wait(lambda: not studio.engine.active and studio.engine.queue.empty())
 
 
 def _wait(condition, seconds: float = 10.0) -> None:
@@ -709,12 +710,30 @@ def _test_photo_enhancements(td: Path) -> None:
     assert abs(f_est - f_true) / f_true < 0.005, f"focal LM: {f_est} vs {f_true}"
     assert abs(r_est - 5.0) < 0.1 and abs(p_est - (-8.0)) < 0.1
 
-    # 3) Normal photo reprocessing with settings_photo
+    # 3) Normal photo reprocessing with settings_photo -> creates splat_prev.spz for Before/After comparison
     e = studio.lib.add(_jpg(), "photo_enhance", ext=".jpg")
     studio.engine.enqueue(e.id)
     _wait(lambda: (x := studio.lib.get(e.id)) and x.status == "ready")
+    assert not (studio.lib.scene_dir(e.id) / "splat_prev.spz").exists()
     studio.engine.reprocess_photo(e.id, {"clean_edges": True, "enhance": "soft", "deblur": "low"})
     _wait(lambda: (x := studio.lib.get(e.id)) and x.status == "ready" and x.settings_photo.get("clean_edges") is True)
+    assert (studio.lib.scene_dir(e.id) / "splat_prev.spz").exists()
+
+    # 4) read_photo_info() extracts camera EXIF + GPS decimal degrees locally
+    gps_exif = Image.Exif()
+    gps_exif[0x010F] = "Canon"
+    gps_exif[0x0110] = "Canon EOS R6"
+    gps_exif.get_ifd(0x8769)[0x829D] = IFDRational(28, 10)
+    gps_exif.get_ifd(0x8769)[0x8827] = 400
+    gps_ifd = gps_exif.get_ifd(0x8825)
+    gps_ifd[1], gps_ifd[2] = "N", (IFDRational(40, 1), IFDRational(25, 1), IFDRational(0, 1))
+    gps_ifd[3], gps_ifd[4] = "W", (IFDRational(3, 1), IFDRational(42, 1), IFDRational(0, 1))
+    gps_ifd[5], gps_ifd[6] = 0, IFDRational(650, 1)
+    gps_path = td / "gps_photo.jpg"
+    Image.new("RGB", (64, 48), (100, 100, 100)).save(gps_path, format="JPEG", exif=gps_exif)
+    pinfo = engine.read_photo_info(gps_path)
+    assert pinfo["camera"] == "Canon EOS R6" and pinfo["aperture"] == "f/2.8" and pinfo["iso"] == 400
+    assert abs(pinfo["gps"]["lat"] - 40.416667) < 1e-4 and abs(pinfo["gps"]["lon"] - (-3.7)) < 1e-4 and pinfo["gps"]["alt"] == 650.0
 
 
 def _test_model_download(td: Path) -> None:

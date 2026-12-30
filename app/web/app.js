@@ -348,8 +348,43 @@ function renderSceneMeta(e) {
   $("#info-meta").textContent = meta.join(" · ");
 }
 
+let comparingPrev = false;
+function updateCompareBtn() {
+  const show = !!current?.has_prev;
+  $("#btn-compare").classList.toggle("hidden", !show);
+  $("#btn-compare").classList.toggle("active-cmp", show && comparingPrev);
+  $("#compare-label").textContent = comparingPrev ? t("compare_after") : t("compare_before");
+}
+
+async function swapSplatFile(filename) {
+  if (!current) return;
+  const id = current.id;
+  const m = new SplatMesh({ url: `/library/${id}/${filename}?v=${Date.now()}`, extSplats: true, covSplats: true });
+  m.quaternion.set(1, 0, 0, 0);
+  m.scale.z = current.depth;
+  try {
+    await m.initialized;
+    if (!current || current.id !== id) { m.dispose?.(); return; }
+    if (mesh) { scene.remove(mesh); mesh.dispose?.(); }
+    scene.add(m);
+    mesh = m;
+    requestFrame(400);
+  } catch (err) {
+    m.dispose?.();
+    showToast(t("splat_open_err"), true);
+  }
+}
+
+$("#btn-compare").onclick = () => {
+  if (!current?.has_prev || exporting) return;
+  comparingPrev = !comparingPrev;
+  updateCompareBtn();
+  swapSplatFile(comparingPrev ? "splat_prev.spz" : (current.splat || "splat.spz"));
+};
+
 async function showScene(e) {
   setPreview(null);
+  comparingPrev = false;
   current = {
     ...e, depth: 1, focal_px: e.focal_px || e.width,
     depth_min: e.depth_min || 1, depth_focus: e.depth_focus || 2, depth_max: e.depth_max || 10,
@@ -360,6 +395,8 @@ async function showScene(e) {
   setDockMode(dockMode);
   renderSceneTitle(e);
   renderSceneMeta(e);
+  updateCompareBtn();
+  if (document.body.classList.contains("show-info")) loadSceneInfo(e.id);
   $("#focal-warn").classList.toggle("hidden", e.focal_source !== "no_exif");
   updateSelectionUI();
 
@@ -411,6 +448,9 @@ async function showScene(e) {
 function hideViewer() {
   if (exporting) return;
   current = null;
+  comparingPrev = false;
+  updateCompareBtn();
+  if (document.body.classList.contains("show-info")) renderInfoSidebar(null);
   backdrop.load(null);
   updateBackdropVisibility();
   setPreview(null);
@@ -527,7 +567,8 @@ let chosenEngine = null;
 let engineSig = "";
 
 function fmtEta(sec) {
-  if (sec == null || !Number.isFinite(sec) || sec <= 0) return "";
+  if (sec == null || !Number.isFinite(sec) || sec < 0) return "";
+  if (sec === 0) return t("almost_done");
   const s = Math.max(1, Math.round(sec));
   if (s < 60) return `~${s} s`;
   const m = Math.floor(s / 60), rem = s % 60;
@@ -684,9 +725,9 @@ async function refresh() {
     if (editingName || (s.lib_v != null && s.lib_v === lastLibV && listSig)) return;
     const [list, flds] = await Promise.all([api("/api/library"), api("/api/folders")]);
     lastLibV = s.lib_v ?? null;
-    const nextSig = JSON.stringify([flds, list.map((e) => [e.id, e.status, e.videos?.length, e.folder, e.is_sphere, e.seconds, e.n_gaussians, e.has_da360_map, e.settings_360, e.settings_photo])]);
+    const nextSig = JSON.stringify([flds, list.map((e) => [e.id, e.status, e.videos?.length, e.folder, e.is_sphere, e.seconds, e.n_gaussians, e.has_da360_map, e.has_prev, e.settings_360, e.settings_photo])]);
     if (nextSig !== listSig && !editingName) {
-      const entryKey = (e) => JSON.stringify([e.status, e.seconds, e.n_gaussians, e.settings_360, e.settings_photo]);
+      const entryKey = (e) => JSON.stringify([e.status, e.seconds, e.n_gaussians, e.has_prev, e.settings_360, e.settings_photo]);
       const prev = new Map(entries.map((e) => [e.id, entryKey(e)]));
       listSig = nextSig;
       entries = list;
@@ -1175,6 +1216,7 @@ for (const g of ["vid-motion", "vid-dur", "vid-res"]) {
   });
 }
 $("#vid-strength").addEventListener("input", () => { if (preview) startPreview(); });
+$("#vid-speed").addEventListener("input", () => { updateSpeedLabel(); if (preview) startPreview(); });
 
 function setPreview(p) {
   preview = p;
@@ -1191,10 +1233,17 @@ function stopPreview() {
 
 const inABMode = () => dockMode === "video" && getSegmented("vid-motion") === "ab";
 const isLoop = () => getSegmented("vid-motion") === "ab" && $("#vid-loop").checked;
-const videoDuration = () => Number(getSegmented("vid-dur")) * (isLoop() ? 2 : 1);
-$("#vid-loop").onchange = () => { if (preview) startPreview(); };
+const videoSpeed = () => Number($("#vid-speed")?.value || 1);
+const videoDuration = () => Math.max(1, Number(getSegmented("vid-dur")) * (isLoop() ? 2 : 1) / videoSpeed());
+function updateSpeedLabel() {
+  const spd = videoSpeed(), dur = videoDuration();
+  const loc = getLocale();
+  $("#vid-speed-val").textContent = `${spd.toLocaleString(loc)}× (${dur.toLocaleString(loc, { maximumFractionDigits: 1 })} s)`;
+}
+$("#vid-loop").onchange = () => { updateSpeedLabel(); if (preview) startPreview(); };
 const missingAB = () => getSegmented("vid-motion") === "ab" && !(abViews.a && abViews.b);
 function renderAB() {
+  updateSpeedLabel();
   const ab = getSegmented("vid-motion") === "ab";
   $("#field-ab").classList.toggle("hidden", !ab);
   $("#vid-strength").parentElement.classList.toggle("hidden", ab);
@@ -1529,6 +1578,130 @@ $("#s360-apply").onclick = async () => {
 };
 
 // ---------------------------------------------------------------------------
+// Right Info Sidebar (EXIF, 3D stats & 100% offline GPS minimap)
+// ---------------------------------------------------------------------------
+const infoCache = new Map();
+let lastInfoData = null;
+
+function offlineWorldMapSvg(lat, lon) {
+  const px = ((lon + 180) / 360) * 360;
+  const py = ((90 - lat) / 180) * 180;
+  // Simplified equirectangular continent silhouettes (100% offline, zero external tiles).
+  const land = [
+    "M20,38 L52,25 L95,28 L122,42 L114,68 L94,82 L75,78 L66,68 L52,65 L40,52 Z", // North America
+    "M96,90 L118,92 L134,114 L126,144 L112,162 L103,152 L104,126 L94,108 Z", // South America
+    "M166,30 L204,26 L214,44 L198,56 L174,56 L166,44 Z", // Europe
+    "M164,60 L204,60 L218,84 L212,118 L194,140 L182,136 L176,108 L158,86 Z", // Africa
+    "M210,24 L298,26 L326,46 L312,78 L286,92 L262,84 L244,92 L226,76 L210,58 Z", // Asia
+    "M286,112 L322,112 L332,136 L312,148 L286,140 Z", // Australia
+    "M120,16 L154,14 L148,30 L124,28 Z", // Greenland
+  ].join(" ");
+  return `<svg class="gps-map" viewBox="0 0 360 180" aria-hidden="true">
+    <path d="M0,45 H360 M0,90 H360 M0,135 H360 M90,0 V180 M180,0 V180 M270,0 V180" stroke="rgba(255,255,255,.08)" stroke-width="0.7"/>
+    <path d="${land}" fill="rgba(255,255,255,.16)" stroke="rgba(255,255,255,.24)" stroke-width="0.6"/>
+    <line x1="${px.toFixed(1)}" y1="0" x2="${px.toFixed(1)}" y2="180" stroke="rgba(154,141,255,.35)" stroke-width="0.7" stroke-dasharray="3 3"/>
+    <line x1="0" y1="${py.toFixed(1)}" x2="360" y2="${py.toFixed(1)}" stroke="rgba(154,141,255,.35)" stroke-width="0.7" stroke-dasharray="3 3"/>
+    <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="9" fill="rgba(154,141,255,.28)"/>
+    <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="#9a8dff" stroke="#fff" stroke-width="1.4"/>
+  </svg>`;
+}
+
+function fmtSize(bytes) {
+  if (!bytes) return "";
+  return bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.round(bytes / 1e3)} KB`;
+}
+
+function kvRow(label, val) {
+  return val ? `<div class="info-kv"><span>${escHtml(label)}</span><span>${escHtml(val)}</span></div>` : "";
+}
+
+function renderInfoSidebar(data) {
+  lastInfoData = data;
+  const box = $("#info-content");
+  if (!data?.entry) {
+    box.innerHTML = `<p class="muted">${escHtml(t("info_select_scene"))}</p>`;
+    return;
+  }
+  const e = data.entry, p = data.photo || {}, loc = getLocale();
+  const srcMap = {
+    exif_35mm: t("info_focal_exif"), exif_sensor: t("info_focal_exif"), exif_approx: t("info_focal_exif"),
+    geocalib: t("info_focal_geocalib"), no_exif: t("info_focal_default"), sphere: t("info_focal_sphere"),
+  };
+  const focalStr = e.is_sphere
+    ? t("info_focal_sphere")
+    : `${(e.focal_35mm || 30).toLocaleString(loc, { maximumFractionDigits: 1 })} mm (${srcMap[e.focal_source] || e.focal_source || ""})`;
+  const depthStr = e.depth_max ? `${e.depth_min.toFixed(1)} – ${e.depth_focus.toFixed(1)} – ${e.depth_max.toFixed(1)} m` : "";
+  const splatStr = e.n_gaussians ? e.n_gaussians.toLocaleString(loc) : "";
+  const expStr = [p.aperture, p.shutter, p.iso ? `ISO ${p.iso}` : ""].filter(Boolean).join(" · ");
+  const fileStr = [p.format, fmtSize(p.size_bytes)].filter(Boolean).join(" · ");
+  const camRows = [
+    kvRow(t("info_camera"), p.camera),
+    kvRow(t("info_lens"), p.lens),
+    kvRow(t("info_exposure"), expStr),
+    kvRow(t("info_taken"), p.taken),
+    kvRow(t("info_dims"), e.width ? `${e.width} × ${e.height}` : ""),
+    kvRow(t("info_file"), fileStr),
+  ].filter(Boolean).join("");
+
+  let gpsHtml = `<p class="info-note">${escHtml(t("info_no_gps"))}</p>`;
+  if (p.gps) {
+    const { lat, lon, alt } = p.gps;
+    const coord = `${Math.abs(lat).toFixed(5)}° ${lat >= 0 ? "N" : "S"}, ${Math.abs(lon).toFixed(5)}° ${lon >= 0 ? "E" : "W"}`;
+    gpsHtml = `
+      ${offlineWorldMapSvg(lat, lon)}
+      ${kvRow("GPS", coord)}
+      ${alt != null ? kvRow(t("info_altitude"), `${alt.toLocaleString(loc)} m`) : ""}
+      <button id="btn-open-map" class="btn subtle small" type="button">${escHtml(t("info_open_map"))}</button>
+      <span class="info-note">${escHtml(t("info_offline_note"))}</span>`;
+  }
+
+  box.innerHTML = `
+    <div class="info-sec">
+      <h3>${escHtml(t("info_sec_3d"))}</h3>
+      ${kvRow(t("info_focal"), focalStr)}
+      ${kvRow(t("info_splats"), splatStr)}
+      ${kvRow(t("info_depth"), depthStr)}
+      ${kvRow(t("info_time"), e.seconds ? `${e.seconds.toLocaleString(loc)} s` : "")}
+    </div>
+    <div class="info-sec">
+      <h3>${escHtml(t("info_sec_cam"))}</h3>
+      ${camRows || `<p class="info-note">${escHtml(t("info_no_exif"))}</p>`}
+    </div>
+    <div class="info-sec">
+      <h3>${escHtml(t("info_sec_gps"))}</h3>
+      ${gpsHtml}
+    </div>`;
+
+  const mapBtn = $("#btn-open-map");
+  if (mapBtn) mapBtn.onclick = () => api(`/api/open_map/${e.id}`, { method: "POST" }).catch((err) => showToast(err.message, true));
+}
+
+async function loadSceneInfo(id) {
+  if (!id) { renderInfoSidebar(null); return; }
+  if (infoCache.has(id)) {
+    const cached = infoCache.get(id);
+    const live = entries.find((x) => x.id === id) || current;
+    renderInfoSidebar({ ...cached, entry: live || cached.entry });
+    return;
+  }
+  try {
+    const data = await api(`/api/info/${id}`);
+    infoCache.set(id, data);
+    if (current?.id === id || selectedId === id) renderInfoSidebar(data);
+  } catch (err) {
+    renderInfoSidebar(null);
+  }
+}
+
+function setInfoOpen(open) {
+  document.body.classList.toggle("show-info", open);
+  if (open) loadSceneInfo(current?.id || selectedId);
+  resizeViewer();
+}
+$("#btn-info").onclick = () => setInfoOpen(!document.body.classList.contains("show-info"));
+$("#btn-info-close").onclick = () => setInfoOpen(false);
+
+// ---------------------------------------------------------------------------
 // Language switcher (ES / EN)
 // ---------------------------------------------------------------------------
 function refreshLanguageUI() {
@@ -1539,6 +1712,8 @@ function refreshLanguageUI() {
   renderEngineStatus(lastStatus);
   if (!$("#engine-modal").classList.contains("hidden")) renderEngineModal();
   if (current) { renderSceneTitle(current); renderSceneMeta(current); }
+  updateCompareBtn();
+  if (document.body.classList.contains("show-info")) renderInfoSidebar(lastInfoData);
   updateSelectionUI();
   renderAB();
   sync360Visibility();
@@ -1572,7 +1747,7 @@ window.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && engineOpen) $("#eng-close").click();
   else if (ev.key === "Escape" && dockMode === "video") $("#vid-close").click();
   else if (ev.key === "Escape" && dockMode === "settings360") $("#s360-close").click();
-  else if (ev.key === "Escape") { blurPanel.hidePopover(); enhancePanel.hidePopover(); $("#help-panel").hidePopover(); }
+  else if (ev.key === "Escape") { blurPanel.hidePopover(); enhancePanel.hidePopover(); $("#help-panel").hidePopover(); if (document.body.classList.contains("show-info")) setInfoOpen(false); }
   if (ev.target.matches?.("input[type=range]") && ev.code.startsWith("Arrow")) return;
   if (!(ev.code in moveKeys) || !current || !$("#chk-free").checked || (inVideo && !(inABMode() && !preview)) || engineOpen || mapOpen) return;
   ev.preventDefault();

@@ -74,7 +74,7 @@ Real video exports generated directly inside SharpSplatStudio from a single 2D p
 
 ## Controls & Shortcuts
 
-You can open this cheatsheet anytime inside the app via the **`ⓘ`** button in the top-right corner.
+You can open this cheatsheet anytime inside the app via the **keyboard button** in the bottom bar (and click **`ⓘ`** in the top-right corner to inspect photo EXIF, 3D stats, and offline GPS location).
 
 | Mode | Input | Action |
 |---|---|---|

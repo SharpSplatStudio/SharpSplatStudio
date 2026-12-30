@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SharpSplatStudio</title>
+<link rel="icon" href="/web/icon.png" type="image/png">
+<link rel="stylesheet" href="/web/style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "/web/vendor/three/three.module.js",
+    "three/addons/": "/web/vendor/three/addons/",
+    "@sparkjsdev/spark": "/web/vendor/spark/spark.module.min.js"
+  }
+}
+</script>
+</head>
+<body>
+<aside class="sidebar">
+  <div id="app-mode" class="segmented app-mode" role="tablist" data-i18n-aria="mode_aria" aria-label="Modo de trabajo">
+    <button type="button" data-mode="normal" class="active" role="tab" aria-selected="true" data-i18n="mode_photos">Fotos</button>
+    <button type="button" data-mode="360" role="tab" aria-selected="false">360°</button>
+  </div>
+  <header>
+    <h1 data-i18n="library">Biblioteca</h1>
+    <button id="btn-lang" class="btn subtle small" type="button" data-i18n-title="lang_title" title="Cambiar idioma (ES / EN)">ES</button>
+    <button id="btn-new-folder" class="btn icon" type="button" data-i18n-aria="new_folder" data-i18n-title="new_folder_title" aria-label="Nueva carpeta" title="Crear una carpeta dentro de la biblioteca. Para mover escenas, arrástralas encima (con varias marcadas se mueven todas)."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4.3l2 2H19A1.5 1.5 0 0 1 20.5 9v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5zM12 10.5v5M9.5 13h5"/></svg></button>
+    <button id="btn-hide-list" class="btn icon" type="button" data-i18n-aria="hide_library" data-i18n-title="hide_library" aria-label="Ocultar la biblioteca" title="Ocultar la biblioteca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5zM9.5 5v14"/></svg></button>
+  </header>
+  <div id="folders" class="folders"></div>
+  <div id="scene-list" class="scene-list"></div>
+  <label class="btn solid add-btn">
+    <input id="file-picker" type="file" accept="image/*" multiple hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span id="add-label" data-i18n="add_photos">Añadir fotos</span>
+  </label>
+  <button id="engine-status" class="status" type="button" data-i18n="starting">Iniciando…</button>
+</aside>
+
+<main class="stage">
+  <canvas id="canvas"></canvas>
+  <div id="crop-frame" class="hidden"></div>
+
+  <div id="empty-state" class="empty-state">
+    <div class="empty-box">
+      <h2 id="empty-title" data-i18n="empty_title_photos">Suelta aquí tus fotos</h2>
+      <p id="empty-desc" data-i18n-html="empty_desc_photos">Cada foto se convierte en una escena 3D con SHARP de Apple.<br>Funciona mejor con fotos con algo cerca y fondo detrás.</p>
+      <button id="btn-empty-360" class="btn subtle hidden" type="button" style="margin-top:16px"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg><span data-i18n="settings_360">Ajustes 360°</span></button>
+    </div>
+  </div>
+
+  <div id="loading-overlay" class="overlay hidden"><div class="spinner"></div><span id="loading-text" data-i18n="loading_scene">Cargando escena…</span></div>
+
+  <div class="topbar">
+    <button id="btn-show-list" class="btn icon glass" type="button" data-i18n-aria="show_library" data-i18n-title="show_library" aria-label="Mostrar la biblioteca" title="Mostrar la biblioteca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5zM9.5 5v14"/></svg></button>
+    <div id="scene-info" class="title-bar glass hidden">
+      <strong id="info-name" class="name truncate"></strong>
+      <button id="btn-rename" type="button" data-i18n-aria="rename_scene" data-i18n-title="rename_scene_title" aria-label="Cambiar el nombre" title="Cambiar el nombre de la escena (los archivos no se tocan)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l1-4L16 5l3 3L8.5 18.5zM13.5 7.5l3 3"/></svg></button>
+      <span id="info-meta" class="muted truncate"></span>
+      <button id="focal-warn" class="hidden" type="button" popovertarget="focal-tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4zM12 10v4.5M12 17v.1"/></svg><span data-i18n="no_camera_data">Sin datos de cámara</span></button>
+    </div>
+    <div class="spacer"></div>
+    <button id="btn-help" class="btn icon glass" type="button" popovertarget="help-panel" data-i18n-aria="help_title" data-i18n-title="help_title" aria-label="Cómo moverse" title="Cómo moverse"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.1"/></svg></button>
+  </div>
+
+  <!-- Single morphing bottom dock (data-mode) so panels never overlap each other. -->
+  <div id="dock" class="dock glass hidden" data-mode="normal">
+    <div class="face controls active" data-face="normal">
+      <button id="btn-reset-view" class="btn" type="button" data-i18n-aria="center" data-i18n-title="center_title" aria-label="Centrar" title="Volver al punto de vista de la foto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v5h5M4.6 10A8 8 0 1 1 4 13.5"/></svg><span class="wide-label" data-i18n="center">Centrar</span></button>
+      <label class="btn" data-i18n-title="free_title" title="Activa el movimiento libre con teclado (WASD, flechas, Espacio, Alt, Q/E) y desplazamiento libre de cámara. Al desactivarlo, las teclas quedan bloqueadas."><span data-i18n="free">Libre</span><input id="chk-free" type="checkbox" checked></label>
+      <label id="field-backdrop" class="btn" data-i18n-title="backdrop_title" title="Rellena los huecos y lo que queda fuera de la foto con la propia foto desenfocada, en vez de negro. Vale también para los vídeos y lo que exportes."><span data-i18n="backdrop">Fondo</span><input id="chk-backdrop" type="checkbox"></label>
+      <label id="field-depth" class="depth-ctrl" data-i18n-title="depth_title" title="Si la escena se ve plana, muévelo a la derecha; si se ve estirada, a la izquierda. Se nota al mirar de lado. Doble clic: como salió. Se guarda con la escena y vale para los vídeos y lo que exportes."><span data-i18n="depth">Profundidad</span><input id="rng-depth" type="range" min="-100" max="100" step="1" value="0"></label>
+      <button id="btn-settings360" class="btn hidden" type="button" data-i18n-aria="settings_360" data-i18n-title="settings_360_title" aria-label="Ajustes 360°" title="Alineación DA360/solape, caras, recorte de polos, mejora y deblur"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg><span class="wide-label" data-i18n="settings_360">Ajustes 360°</span></button>
+      <button id="btn-enhance" class="btn" type="button" data-i18n-aria="enhance" popovertarget="enhance-panel" data-i18n-title="enhance_title" aria-label="Mejorar" title="Limpiar bordes estirados, mejora tonal y antitrepidación"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg><span class="wide-label" data-i18n="enhance">Mejorar</span></button>
+      <button id="btn-blur" class="btn" type="button" data-i18n-aria="blur" popovertarget="blur-panel" data-i18n-title="blur_title" aria-label="Desenfoque" title="Desenfocar el fondo, como en modo retrato"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5S6 10 6 14.2a6 6 0 0 0 12 0C18 10 12 3.5 12 3.5zM9 14.5a3 3 0 0 0 3 3"/></svg><span class="wide-label" data-i18n="blur">Desenfoque</span></button>
+      <div class="divider"></div>
+      <button id="btn-video" class="btn" type="button" data-i18n-aria="video" data-i18n-title="video_title" aria-label="Vídeo" title="Crear un vídeo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h8A1.5 1.5 0 0 1 15 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 4 16.5zM15 10.5l5-3v9l-5-3"/></svg><span class="wide-label" data-i18n="video">Vídeo</span></button>
+      <button id="btn-export" class="btn" type="button" popovertarget="export-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.5l4-4 4 4M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13"/></svg><span data-i18n="export">Exportar</span></button>
+      <div class="divider"></div>
+      <button id="btn-delete" class="btn icon" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7M10.3 10.5v5.5M13.7 10.5v5.5"/></svg><span id="delete-count"></span></button>
+    </div>
+
+    <div class="face confirm" id="confirm-bar" data-face="confirm">
+      <div class="prompt"><strong id="confirm-title" class="truncate"></strong><span id="confirm-detail" class="muted truncate"></span></div>
+      <button id="btn-confirm-no" class="btn subtle" type="button" title="Esc" data-i18n="cancel">Cancelar</button>
+      <button id="btn-confirm-yes" class="btn danger" type="button" title="Ctrl+W" data-i18n="delete">Eliminar</button>
+    </div>
+
+    <div class="face video-panel" data-face="video">
+      <header><h2 data-i18n="export_video">Exportar vídeo</h2><button id="vid-close" class="btn icon" type="button" data-i18n-aria="close" data-i18n-title="close_esc" aria-label="Cerrar" title="Cerrar (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+      <div class="field"><span data-i18n="motion">Movimiento</span>
+        <div class="segmented" id="vid-motion"><button data-v="orbit" class="active" data-i18n="motion_orbit">Giro</button><button data-v="pan" data-i18n="motion_pan">Barrido</button><button data-v="circle" data-i18n="motion_circle">Círculo</button><button data-v="sway" data-i18n="motion_sway">Vaivén</button><button data-v="ab" data-i18n="motion_ab" data-i18n-title="motion_ab_title" title="Tú eliges dónde empieza y dónde acaba">De A a B</button></div></div>
+      <div class="two-col">
+        <div class="field"><span data-i18n="duration">Duración</span>
+          <div class="segmented" id="vid-dur"><button data-v="4">4 s</button><button data-v="6" class="active">6 s</button><button data-v="10">10 s</button></div></div>
+        <div class="field"><span data-i18n="quality">Calidad</span>
+          <div class="segmented" id="vid-res"><button data-v="720">720p</button><button data-v="1080" class="active">1080p</button><button data-v="2160">4K</button></div></div>
+      </div>
+      <label class="field"><span data-i18n="strength">Intensidad</span><input id="vid-strength" type="range" min="0.5" max="2" step="0.1" value="1"></label>
+      <div class="field hidden" id="field-ab"><span data-i18n="ab_hint">Muévete por la escena (ratón, WASD) y fija las dos vistas</span>
+        <div class="two-col"><button id="vid-set-a" class="btn subtle" type="button"></button><button id="vid-set-b" class="btn subtle" type="button"></button></div>
+        <label class="btn toggle-row" data-i18n-title="ab_loop_title" title="El vídeo acaba donde empieza: al repetirse no se nota el corte."><span data-i18n="ab_loop">Ida y vuelta, en bucle (dura el doble)</span><input id="vid-loop" type="checkbox"></label></div>
+      <div class="actions"><button id="vid-preview" class="btn subtle" type="button" data-i18n="preview">Previsualizar</button><button id="vid-create" class="btn solid" type="button" data-i18n="create_video">Crear vídeo</button></div>
+    </div>
+
+    <div class="face settings360-panel" id="panel-360" data-face="settings360">
+      <header><h2 data-i18n="settings_360">Ajustes 360°</h2><button id="s360-close" class="btn icon" type="button" data-i18n-aria="close" data-i18n-title="close_esc" aria-label="Cerrar" title="Cerrar (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+      <div class="field"><span data-i18n="depth_alignment">Alineación de profundidad</span>
+        <div class="segmented" id="s360-align"><button type="button" data-v="da360" class="active">DA360</button><button type="button" data-v="overlap" data-i18n="align_overlap">Solape</button><button type="button" data-v="none" data-i18n="align_none">Sin alinear</button></div></div>
+      <div class="two-col" id="s360-da360-row">
+        <label class="field"><span><span data-i18n="da360_grid">Rejilla DA360</span> · <b id="s360-grid-val">8</b></span><input id="s360-grid" type="range" min="1" max="64" step="1" value="8"></label>
+        <label class="field"><span><span data-i18n="detail">Detalle</span> · <b id="s360-detail-val">0 %</b></span><input id="s360-detail" type="range" min="0" max="100" step="5" value="0"></label>
+      </div>
+      <div class="two-col">
+        <div class="field"><span data-i18n="horizontal_sides">Caras horizontales</span>
+          <div class="segmented" id="s360-sides"><button type="button" data-v="4">4</button><button type="button" data-v="6" class="active">6</button><button type="button" data-v="8">8</button></div></div>
+        <label class="field"><span><span data-i18n="pole_cutoff">Recorte arriba/abajo</span> · <b id="s360-cutoff-val">0 %</b></span><input id="s360-cutoff" type="range" min="0" max="40" step="2" value="0"></label>
+      </div>
+      <label class="btn toggle-row" data-i18n-title="include_poles_title" title="Incluye cenit y nadir para cubrir toda la esfera 360°×180°. Con recorte arriba/abajo se usa solo el anillo horizontal."><span data-i18n="include_poles">Incluir techo y suelo (esfera completa)</span><input id="s360-poles" type="checkbox" checked></label>
+      <label class="btn toggle-row" data-i18n-title="clean_edges_title" title="Quita rayas estiradas que aparecen al mirar de lado en saltos de profundidad."><span data-i18n="clean_edges">Limpiar bordes estirados</span><input id="s360-clean" type="checkbox"></label>
+      <div class="two-col">
+        <div class="field"><span data-i18n="tonal_enhance">Mejora tonal</span>
+          <div class="segmented" id="s360-enhance"><button type="button" data-v="none" class="active" data-i18n="opt_no">No</button><button type="button" data-v="soft" data-i18n="opt_soft">Suave</button><button type="button" data-v="classic" data-i18n="opt_classic">Clásico</button></div></div>
+        <div class="field"><span data-i18n="deblur">Antitrepidación</span>
+          <div class="segmented" id="s360-deblur"><button type="button" data-v="none" class="active" data-i18n="opt_no">No</button><button type="button" data-v="low" data-i18n="opt_low">Bajo</button><button type="button" data-v="medium" data-i18n="opt_medium">Medio</button><button type="button" data-v="high" data-i18n="opt_high">Alto</button></div></div>
+      </div>
+      <div class="actions">
+        <button id="s360-map" class="btn subtle hidden" type="button" data-i18n="view_da360_map">Ver mapa DA360</button>
+        <button id="s360-reset" class="btn subtle" type="button" data-i18n="defaults">Por defecto</button>
+        <div class="spacer"></div>
+        <button id="s360-apply" class="btn solid" type="button" data-i18n="reprocess_360">Reprocesar 360°</button>
+      </div>
+    </div>
+
+    <div class="face recording" data-face="recording saved">
+      <span id="vid-msg" class="truncate" role="status"></span>
+      <div id="vid-progress" class="progress"><div></div></div>
+      <button id="vid-cancel" class="btn subtle" type="button" data-i18n="cancel">Cancelar</button>
+    </div>
+  </div>
+
+  <div id="engine-modal" class="modal hidden">
+    <div class="dialog glass">
+      <h2 data-i18n="engine_title">Motor de cálculo</h2>
+      <p class="muted" data-i18n="engine_desc">Con qué convierte SharpSplatStudio las fotos en este PC. «Medir» procesa una imagen de prueba: con la CPU tarda lo mismo que una foto.</p>
+      <div id="engine-list" class="engine-list"></div>
+      <div id="engine-msg" class="muted msg"></div>
+      <div class="actions">
+        <button id="eng-bench" class="btn subtle" type="button" data-i18n="bench_all">Medir todas</button>
+        <button id="eng-download" class="btn subtle hidden" type="button" data-i18n="download_models">Descargar modelos</button>
+        <div class="spacer"></div>
+        <button id="eng-close" class="btn subtle" type="button" data-i18n="close">Cerrar</button>
+        <button id="eng-use" class="btn solid" type="button" data-i18n="use_this">Usar esta</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="map-modal" class="modal hidden">
+    <div class="dialog glass map-dialog">
+      <div class="map-header"><h2 data-i18n="da360_map_title">Mapa de profundidad DA360</h2><button id="map-close" class="btn icon" type="button" data-i18n-aria="close" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <img id="map-img" data-i18n-alt="da360_map_title" alt="Mapa de profundidad DA360">
+      <p class="muted" data-i18n="da360_map_legend">Rojo = cerca · Azul = lejos.</p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast glass hidden" role="status"></div>
+  <div id="drop-overlay" class="drop-overlay hidden" data-i18n="drop_photos">Suelta para convertir en 3D</div>
+</main>
+
+<div id="blur-panel" class="popover-panel glass" popover="manual">
+  <label class="field"><span data-i18n="blur">Desenfoque</span><input id="rng-blur" type="range" min="0" max="100" step="1" value="0"></label>
+  <p class="muted" data-i18n="blur_hint">Haz clic en la escena en lo que quieras nítido.</p>
+</div>
+<div id="enhance-panel" class="popover-panel enhance-panel glass" popover>
+  <label class="btn toggle-row" data-i18n-title="clean_edges_title" title="Elimina las rayas estiradas que aparecen en los bordes de los objetos al mirar de lado."><span data-i18n="clean_edges">Limpiar bordes estirados</span><input id="chk-p-clean" type="checkbox"></label>
+  <div class="field"><span data-i18n="tonal_enhance">Mejora tonal</span>
+    <div class="segmented" id="opt-p-enhance"><button type="button" data-v="none" class="active" data-i18n="opt_no">No</button><button type="button" data-v="soft" data-i18n="opt_soft">Suave</button><button type="button" data-v="classic" data-i18n="opt_classic">Clásico</button></div></div>
+  <div class="field"><span data-i18n="deblur_photos">Antitrepidación (fotos movidas)</span>
+    <div class="segmented" id="opt-p-deblur"><button type="button" data-v="none" class="active" data-i18n="opt_no">No</button><button type="button" data-v="low" data-i18n="opt_low">Bajo</button><button type="button" data-v="medium" data-i18n="opt_medium">Medio</button><button type="button" data-v="high" data-i18n="opt_high">Alto</button></div></div>
+  <div class="actions"><button id="btn-p-reset" class="btn subtle" type="button" data-i18n="clear_all">Quitar todo</button><button id="btn-p-apply" class="btn solid" type="button" data-i18n="reprocess">Reprocesar</button></div>
+</div>
+<div id="export-menu" class="menu glass" popover>
+  <button id="btn-snapshot" class="btn" type="button" data-i18n-title="save_image_title" title="Guarda en 4K lo que estás viendo, con la forma de la foto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5zM4 16l4.5-4.5 4 4L15 13l5 5M15.5 9v.1"/></svg><span data-i18n="save_image">Guardar imagen</span></button>
+  <button id="btn-stereo" class="btn" type="button" data-i18n-title="stereo_photo_title" title="Una imagen por ojo, lado a lado, para gafas VR o teles 3D"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8h17v8h-5.5l-3-3-3 3H3.5zM12 8v5"/></svg><span data-i18n="stereo_photo">Foto 3D para gafas</span></button>
+  <button id="btn-html" class="btn" type="button" data-i18n-title="html_page_title" title="Guarda la escena en un solo archivo .html que se abre con doble clic, sin conexión y sin SharpSplatStudio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4v13H7zM14 3.5v4h4M11 12l-2 2.25 2 2.25M14 12l2 2.25-2 2.25"/></svg><span data-i18n="html_page">Página HTML</span></button>
+  <button id="btn-ply" class="btn" type="button" data-i18n-title="export_ply_title" title="Exporta la nube de gaussianas en formato estándar .ply"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4v13H7zM14 3.5v4h4M9.5 14.5h5M12 12v5"/></svg><span data-i18n="export_ply">Exportar PLY</span></button>
+  <button id="btn-spx" class="btn hidden" type="button" data-i18n-title="export_spx_title" title="Exporta comprimido .spx usando gsbox.exe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4v13H7zM14 3.5v4h4M9.5 14.5h5M12 12v5"/></svg><span data-i18n="export_spx">Exportar SPX</span></button>
+  <button id="btn-sog" class="btn hidden" type="button" data-i18n-title="export_sog_title" title="Exporta comprimido .sog usando gsbox.exe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4v13H7zM14 3.5v4h4M9.5 14.5h5M12 12v5"/></svg><span data-i18n="export_sog">Exportar SOG</span></button>
+  <button id="btn-supersplat" class="btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5h6v6M19 5l-8.5 8.5M17 14v4.5H5.5V7H10"/></svg><span data-i18n="open_supersplat">Abrir en SuperSplat</span></button>
+  <button id="btn-reveal" class="btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4.3l2 2H19A1.5 1.5 0 0 1 20.5 9v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/></svg><span data-i18n="reveal_folder">Mostrar en carpeta</span></button>
+</div>
+<div id="focal-tip" class="tooltip glass" popover data-i18n="focal_tip">Esta foto no trae datos de la cámara: se ha supuesto un objetivo de 30 mm. Si la escena se ve plana o estirada, ajusta «Profundidad» en la barra de abajo. WhatsApp e Instagram quitan esos datos; enviada por WhatsApp como documento, los conserva.</div>
+<div id="help-panel" class="help-panel glass" popover>
+  <h3 data-i18n="help_title">Cómo moverse</h3>
+  <div class="help-sec">
+    <strong data-i18n="help_photos_hdr">Fotos normales (ratón)</strong>
+    <span data-i18n="help_photos_orbit">Arrastrar izq. — Orbitar</span>
+    <span data-i18n="help_photos_pan">Arrastrar der. — Desplazar (en Libre)</span>
+    <span data-i18n="help_photos_mid">Botón central — Orbitar sobre el punto</span>
+    <span data-i18n="help_photos_wheel">Rueda — Zoom</span>
+  </div>
+  <div class="help-sec">
+    <strong data-i18n="help_360_hdr">Panorámicas 360° (estilo Street View)</strong>
+    <span data-i18n="help_360_drag">Arrastrar izq. — Mirar alrededor</span>
+    <span data-i18n="help_360_wheel">Rueda — Zoom (campo de visión)</span>
+  </div>
+  <div class="help-sec">
+    <strong data-i18n="help_keys_hdr">Teclado (con «Libre» activado)</strong>
+    <div class="help-row"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></span><span data-i18n="help_key_move">Moverse por la escena</span></div>
+    <div class="help-row"><span><kbd>Space</kbd> / <kbd>Alt</kbd></span><span data-i18n="help_key_vert">Subir / Bajar</span></div>
+    <div class="help-row"><span><kbd>Shift</kbd></span><span data-i18n="help_key_fast">Ir más rápido</span></div>
+    <div class="help-row"><span><kbd>Q</kbd> / <kbd>E</kbd></span><span data-i18n="help_key_roll">Enderezar horizonte</span></div>
+    <div class="help-row"><span><kbd>Ctrl</kbd>+<kbd>W</kbd></span><span data-i18n="help_key_del">Eliminar escena seleccionada</span></div>
+  </div>
+</div>
+
+<script type="module" src="/web/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+# Recreated by "Install SharpSplatStudio.bat"
+.venv/
+ml-sharp/
+
+# Converted models, references, and TensorRT caches (downloaded from HF or created by "Convert Models.bat")
+models/
+
+# User photos and splats (HEIC photos may contain GPS coordinates)
+library/
+test_library/
+splats-version-anterior/
+
+# Runtime artifacts
+window_data/
+app.log
+settings.json
+__pycache__/
+
+# Temporary model conversion directories (cleaned up by "Convert Models.bat")
+.venv_convert/
+.convert_tmp/
+
+# Sample photos for conversion validation (may contain GPS coordinates)
+tools/samples/
+
+# Local private development notes
+_private_notes/
+
+# Built Windows installer binaries (uploaded to GitHub Releases)
+dist/

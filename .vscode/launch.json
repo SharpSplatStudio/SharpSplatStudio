@@ -1,0 +1,35 @@
+{
+  // Uses the model in this folder (models\) and a separate test library.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "SharpSplatStudio (development)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/app/studio.py",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "env": {
+        "SHARP_SPLAT_STUDIO_LIBRARY": "${workspaceFolder}/test_library"
+      }
+    },
+    {
+      "name": "SharpSplatStudio (mock mode, no model)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/app/studio.py",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "env": {
+        "SHARP_SPLAT_STUDIO_MOCK": "1",
+        "SHARP_SPLAT_STUDIO_LIBRARY": "${workspaceFolder}/test_library"
+      }
+    },
+    {
+      "name": "Validate engine against PyTorch",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/tools/validate.py",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "console": "integratedTerminal"
+    }
+  ]
+}

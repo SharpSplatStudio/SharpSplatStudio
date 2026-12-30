@@ -1,0 +1,36 @@
+# Pinned versions tested together. To upgrade: update, run tools/test_app.py, and record versions here.
+# TensorRT is installed separately by "Install SharpSplatStudio.bat" (optional, driver-dependent).
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+bottle==0.13.5
+cffi==2.1.1
+click==8.5.1
+clr-loader==0.3.1
+fastapi==0.168.3
+flatbuffers==26.12.11
+h11==0.16.0
+idna==3.22
+imageio-ffmpeg==0.8.2
+mpmath==1.3.0
+numpy==2.5.5
+onnxruntime-directml==1.24.4
+opentelemetry-api==1.46.2
+packaging==26.4
+pillow==13.0.0
+pillow-heif==1.9.0
+pillow-jxl-plugin==1.3.8
+protobuf==7.37.1
+proxy-tools==0.1.0
+pycparser==3.12
+pydantic==2.14.4
+pydantic-core==2.50.5
+python-multipart==0.0.37
+pythonnet==3.2.1
+pywebview==6.2.1
+rawpy==0.28.0
+starlette==1.11.1
+sympy==1.14.0
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+uvicorn==0.58.0

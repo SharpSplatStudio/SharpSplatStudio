@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0f1115; color: #9aa3b2; font: 14px system-ui, sans-serif; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #msg { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="msg">Cargando escena…</div>
+<!-- Standalone page exported by SharpSplatStudio: embeds three.js, Spark, and .spz splat offline. -->
+<script type="application/json" id="scene-data">{{DATA}}</script>
+<script type="text/plain" id="splat-b64">{{SPLAT}}</script>
+{{MODULES}}
+<script type="text/plain" id="main-script">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
+import { createBackdrop } from "backdrop";
+
+const e = JSON.parse(document.getElementById("scene-data").textContent);
+const b64 = document.getElementById("splat-b64").textContent.trim();
+const bin = atob(b64), bytes = new Uint8Array(bin.length);
+for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+
+const canvas = document.getElementById("canvas");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const scene = new THREE.Scene();
+// Camera at origin facing -Z (splat rotated 180 deg around X), matching main viewer.
+const f = e.focal_px || e.width;
+const camera = new THREE.PerspectiveCamera(e.is_sphere ? 72 : THREE.MathUtils.radToDeg(2 * Math.atan(e.height / 2 / f)), 1,
+  Math.max(0.01, (e.depth_min || 1) * 0.05), Math.max(100, (e.depth_max || 10) * 4));
+const spark = new SparkRenderer({ renderer, accumExtSplats: true, covSplats: true });
+scene.add(spark);
+const mesh = new SplatMesh({ fileBytes: bytes, fileType: "spz", extSplats: true, covSplats: true });
+mesh.quaternion.set(1, 0, 0, 0);
+mesh.scale.z = e.depth;
+scene.add(mesh);
+
+// Orbit limits: free 360 inside PhotoSpheres, gentle parallax window for planar photos.
+const focus = new THREE.Vector3(0, 0, e.is_sphere ? -0.05 : -(e.depth_focus || 2));
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.12;
+controls.enablePan = false;
+controls.rotateSpeed = e.is_sphere ? -0.2 : 0.18;
+controls.zoomSpeed = 0.6;
+if (e.is_sphere) {
+  controls.minPolarAngle = 0.05;
+  controls.maxPolarAngle = Math.PI - 0.05;
+  controls.minDistance = 0.01;
+  controls.maxDistance = Math.max(0.5, (e.depth_focus || 2) * 0.5);
+} else {
+  controls.minAzimuthAngle = -0.3;
+  controls.maxAzimuthAngle = 0.3;
+  controls.minPolarAngle = Math.PI / 2 - 0.22;
+  controls.maxPolarAngle = Math.PI / 2 + 0.22;
+  controls.minDistance = focus.length() * 0.5;
+  controls.maxDistance = focus.length() * 1.15;
+}
+controls.target.copy(focus);
+camera.lookAt(focus);
+controls.update();
+
+let renderUntil = performance.now() + 500;
+const requestFrame = (ms = 300) => { renderUntil = Math.max(renderUntil, performance.now() + ms); };
+if (e.backdrop) {
+  const backdrop = createBackdrop(scene);
+  backdrop.setLens(e);
+  backdrop.load(e.backdrop, () => requestFrame(300));
+  backdrop.mesh.visible = true;
+}
+controls.addEventListener("change", () => requestFrame(300));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) requestFrame(300); });
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / Math.max(1, innerHeight);
+  camera.updateProjectionMatrix();
+  requestFrame(300);
+}
+addEventListener("resize", resize);
+resize();
+// Cap GPU duty cycle at 85 %, matching the main viewer.
+const GPU_DUTY = 0.85, gl = renderer.getContext(), timer = gl.getExtension("EXT_disjoint_timer_query_webgl2");
+let query = null, lastDraw = 0, cost = timer ? 0 : 14;
+renderer.setAnimationLoop((t) => {
+  if (document.hidden) return;
+  if (controls.update()) requestFrame(300);
+  if (performance.now() > renderUntil) return;
+  if (query && gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) {
+    if (!gl.getParameter(timer.GPU_DISJOINT_EXT)) cost = gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6;
+    gl.deleteQuery(query);
+    query = null;
+  }
+  if (t - lastDraw < cost / GPU_DUTY) return;
+  lastDraw = t;
+  const measure = timer && !query;
+  if (measure) gl.beginQuery(timer.TIME_ELAPSED_EXT, query = gl.createQuery());
+  renderer.render(scene, camera);
+  if (measure) gl.endQuery(timer.TIME_ELAPSED_EXT);
+});
+mesh.initialized.then(() => { document.getElementById("msg").remove(); requestFrame(500); },
+  (err) => { document.getElementById("msg").textContent = "No se pudo abrir la escena"; console.error(err); });
+</script>
+<script>
+  // Under file:// relative imports fail: convert each embedded module into a blob: URL via importmap.
+  const toBlobUrl = (el) => URL.createObjectURL(new Blob([el.textContent], { type: "text/javascript" }));
+  const imports = {};
+  for (const el of document.querySelectorAll("script[data-module]")) imports[el.dataset.module] = toBlobUrl(el);
+  const mapEl = document.createElement("script");
+  mapEl.type = "importmap";
+  mapEl.textContent = JSON.stringify({ imports });
+  document.head.append(mapEl);
+  const mainEl = document.createElement("script");
+  mainEl.type = "module";
+  mainEl.src = toBlobUrl(document.getElementById("main-script"));
+  document.body.append(mainEl);
+</script>
+</body>
+</html>

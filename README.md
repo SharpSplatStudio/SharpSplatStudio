@@ -11,18 +11,18 @@
 <p align="center">
   <a href="https://github.com/SharpSplatStudio/SharpSplatStudio/releases/latest"><b>Download for Windows (.exe)</b></a>
   &nbsp;·&nbsp;
-  <a href="https://huggingface.co/SharpSplatStudio/onnx-fp16">Pre-converted Models</a>
+  <a href="https://huggingface.co/SharpSplatStudio/onnx-fp16">Pre-converted models</a>
   &nbsp;·&nbsp;
   <a href="#controls--shortcuts">Controls</a>
   &nbsp;·&nbsp;
-  <a href="#technical-details">Technical Details</a>
+  <a href="#technical-details">Technical details</a>
 </p>
 
 <p align="center">
-  <img src="docs/ui-photos.jpg" width="100%" alt="SharpSplatStudio 3D Viewer">
+  <img src="docs/ui-photos.jpg" width="100%" alt="SharpSplatStudio 3D viewer">
 </p>
 
-## See It in Action
+## See it in action
 
 Real video exports generated directly inside SharpSplatStudio from a single 2D photo:
 
@@ -40,18 +40,18 @@ Real video exports generated directly inside SharpSplatStudio from a single 2D p
 </table>
 
 <details>
-<summary><b>More screenshots &amp; 360° demo (360° Mode, Depth Map &amp; Orbit export)</b></summary>
+<summary><b>More screenshots &amp; 360° demo (360° mode, depth map &amp; orbit export)</b></summary>
 <p align="center">
-  <img src="docs/ui-360.jpg" width="49%" alt="360° Mode UI">
-  <img src="docs/ui-da360-map.jpg" width="49%" alt="DA360 Depth Map">
+  <img src="docs/ui-360.jpg" width="49%" alt="360° mode UI">
+  <img src="docs/ui-da360-map.jpg" width="49%" alt="DA360 depth map">
 </p>
 <p align="center">
   <img src="docs/demo-360-3d.gif" width="65%" alt="360 panorama 3D orbit export"><br>
-  <sub><b>360° Panorama → 3D</b> (CC0 panorama by Poly Haven)</sub>
+  <sub><b>360° panorama → 3D</b> (CC0 panorama by Poly Haven)</sub>
 </p>
 </details>
 
-## What You Can Do
+## What you can do
 
 - **Photos to 3D in seconds**: drop any regular photo (JPEG, PNG, HEIC, WebP, AVIF, JPEG XL, or camera RAW) and explore it in interactive 3D.
 - **Multi-photo panorama stitching**: combine 2–8 overlapping photos taken by rotating from the same spot into one wider 3D scene (with automatic overlap and parallax validation).
@@ -67,13 +67,13 @@ Real video exports generated directly inside SharpSplatStudio from a single 2D p
 
 ## Install on Windows
 
-1. Download **`SharpSplatStudio-Setup-*.exe`** from the [**Latest Release**](https://github.com/SharpSplatStudio/SharpSplatStudio/releases/latest).
+1. Download **`SharpSplatStudio-Setup-*.exe`** from the [**latest release**](https://github.com/SharpSplatStudio/SharpSplatStudio/releases/latest).
 2. Run the installer — no administrator privileges required. It sets up everything automatically, detects your GPU, downloads the AI models (~1.5 GB, once), and adds Desktop, Start Menu, and *Send To* shortcuts.
 3. Open **SharpSplatStudio** and drop a photo!
 
 > Missing models can also be downloaded anytime inside the app via **Compute engine → Download models**.
 
-## Controls & Shortcuts
+## Controls & shortcuts
 
 You can open this cheatsheet anytime inside the app via the **keyboard button** in the bottom bar (and click **`ⓘ`** in the top-right corner to inspect photo EXIF, 3D stats, and offline GPS location).
 
@@ -83,7 +83,7 @@ You can open this cheatsheet anytime inside the app via the **keyboard button** 
 | | Right drag *(Free ON)* | Pan camera |
 | | Middle drag *(Free ON)* | Orbit around 3D point under cursor |
 | | Mouse wheel | Zoom |
-| | Double-click Depth slider | Reset depth scale |
+| | Double-click depth slider | Reset depth scale |
 | **360° panoramas** | Left drag | Street View look-around |
 | | Mouse wheel | Zoom (field of view) |
 | **Keyboard** *(Free ON)* | `W A S D` or `↑ ↓ ← →` | Move around the scene |
@@ -97,9 +97,9 @@ You can open this cheatsheet anytime inside the app via the **keyboard button** 
 
 ---
 
-## Technical Details
+## Technical details
 
-### Architecture & AI Pipeline
+### Architecture & AI pipeline
 - **Zero-PyTorch runtime**: runs lightweight Python 3.13 + **ONNX Runtime** (NVIDIA TensorRT RTX EP, DirectML EP, or CPU) inside a dedicated worker subprocess with automatic fallback and GPU duty-cycle throttling.
 - **Single-photo 3D (`sharp_fp16.onnx`)**: Apple's **SHARP** converted to ONNX FP16 (with `gaussian_composer`, `init_model`, and I/O kept in FP32 to preserve opacity/scale precision) and pure-NumPy pre/post-processing.
 - **360° pipeline (`da360_fp16.onnx`)**: projects equirectangular panoramas (with or without `GPano` XMP) into 4 / 6 / 8 horizontal faces plus optional zenith/nadir or symmetric pole cutoff, aligns per-face depth via **DA360** (spatial scale grid + detail blending) or multi-layer overlap alignment, and caches faces in RAM for fast re-alignment.
@@ -107,7 +107,7 @@ You can open this cheatsheet anytime inside the app via the **keyboard button** 
 - **Quality filters**: depth-discontinuity flying-pixel & ray-aligned needle cleanup on SHARP's native `2 × 768 × 768` depth grid, in-memory tonal enhancement, and pure-NumPy Richardson-Lucy motion deblur.
 - **Frontend**: local FastAPI + `pywebview` shell rendering with **Three.js** and **SparkJS** (depth stretching, portrait depth-of-field blur, live ETA countdown, and `ffmpeg` video encoding).
 
-### Run from Source
+### Run from source
 
 ```powershell
 git clone https://github.com/SharpSplatStudio/SharpSplatStudio.git
@@ -145,7 +145,7 @@ ISCC.exe installer\SharpSplatStudio.iss
 
 </details>
 
-## License & Third-Party Models
+## License & third-party models
 
 - **SharpSplatStudio source code**: licensed under the [MIT License](LICENSE).
 - **Pre-converted ONNX models** hosted at [SharpSplatStudio/onnx-fp16](https://huggingface.co/SharpSplatStudio/onnx-fp16) remain governed by their upstream licenses:

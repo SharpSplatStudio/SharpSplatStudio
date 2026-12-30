@@ -59,8 +59,9 @@
       <span id="info-meta" class="muted truncate"></span>
       <button id="focal-warn" class="hidden" type="button" popovertarget="focal-tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4zM12 10v4.5M12 17v.1"/></svg><span data-i18n="no_camera_data">Sin datos de cámara</span></button>
     </div>
+    <button id="btn-compare" class="btn glass hidden" type="button" data-i18n-title="compare_title" title="Alterna instantáneamente entre el resultado actual y el anterior antes de reprocesar."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg><span id="compare-label" data-i18n="compare_before">Ver anterior</span></button>
     <div class="spacer"></div>
-    <button id="btn-help" class="btn icon glass" type="button" popovertarget="help-panel" data-i18n-aria="help_title" data-i18n-title="help_title" aria-label="Cómo moverse" title="Cómo moverse"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.1"/></svg></button>
+    <button id="btn-info" class="btn icon glass" type="button" data-i18n-aria="info_title" data-i18n-title="info_title" aria-label="Información de la foto" title="Información de la foto"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.1"/></svg></button>
   </div>
 
   <!-- Single morphing bottom dock (data-mode) so panels never overlap each other. -->
@@ -77,6 +78,7 @@
       <button id="btn-video" class="btn" type="button" data-i18n-aria="video" data-i18n-title="video_title" aria-label="Vídeo" title="Crear un vídeo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h8A1.5 1.5 0 0 1 15 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 4 16.5zM15 10.5l5-3v9l-5-3"/></svg><span class="wide-label" data-i18n="video">Vídeo</span></button>
       <button id="btn-export" class="btn" type="button" popovertarget="export-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.5l4-4 4 4M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13"/></svg><span data-i18n="export">Exportar</span></button>
       <div class="divider"></div>
+      <button id="btn-help" class="btn icon" type="button" popovertarget="help-panel" data-i18n-aria="help_title" data-i18n-title="help_title" aria-label="Cómo moverse" title="Cómo moverse"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M10.5 10h.01M14 10h.01M17 10h.01M8 14h8"/></svg></button>
       <button id="btn-delete" class="btn icon" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7M10.3 10.5v5.5M13.7 10.5v5.5"/></svg><span id="delete-count"></span></button>
     </div>
 
@@ -96,6 +98,7 @@
         <div class="field"><span data-i18n="quality">Calidad</span>
           <div class="segmented" id="vid-res"><button data-v="720">720p</button><button data-v="1080" class="active">1080p</button><button data-v="2160">4K</button></div></div>
       </div>
+      <label class="field" data-i18n-title="speed_title" title="Acelera (>1×) o ralentiza (<1×) la velocidad de la animación."><span><span data-i18n="speed">Velocidad</span> · <b id="vid-speed-val">1×</b></span><input id="vid-speed" type="range" min="0.25" max="3" step="0.25" value="1"></label>
       <label class="field"><span data-i18n="strength">Intensidad</span><input id="vid-strength" type="range" min="0.5" max="2" step="0.1" value="1"></label>
       <div class="field hidden" id="field-ab"><span data-i18n="ab_hint">Muévete por la escena (ratón, WASD) y fija las dos vistas</span>
         <div class="two-col"><button id="vid-set-a" class="btn subtle" type="button"></button><button id="vid-set-b" class="btn subtle" type="button"></button></div>
@@ -106,23 +109,23 @@
     <div class="face settings360-panel" id="panel-360" data-face="settings360">
       <header><h2 data-i18n="settings_360">Ajustes 360°</h2><button id="s360-close" class="btn icon" type="button" data-i18n-aria="close" data-i18n-title="close_esc" aria-label="Cerrar" title="Cerrar (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
       <div class="field"><span data-i18n="depth_alignment">Alineación de profundidad</span>
-        <div class="segmented" id="s360-align"><button type="button" data-v="da360" class="active">DA360</button><button type="button" data-v="overlap" data-i18n="align_overlap">Solape</button><button type="button" data-v="none" data-i18n="align_none">Sin alinear</button></div></div>
+        <div class="segmented" id="s360-align"><button type="button" data-v="da360" class="active">DA360</button><button type="button" data-v="overlap" data-i18n="align_overlap" data-i18n-title="tip_s360_overlap">Solape</button><button type="button" data-v="none" data-i18n="align_none" data-i18n-title="tip_s360_none">Sin alinear</button></div></div>
       <div class="two-col" id="s360-da360-row">
-        <label class="field"><span><span data-i18n="da360_grid">Rejilla DA360</span> · <b id="s360-grid-val">8</b></span><input id="s360-grid" type="range" min="1" max="64" step="1" value="8"></label>
-        <label class="field"><span><span data-i18n="detail">Detalle</span> · <b id="s360-detail-val">0 %</b></span><input id="s360-detail" type="range" min="0" max="100" step="5" value="0"></label>
+        <label class="field" data-i18n-title="tip_s360_grid"><span><span data-i18n="da360_grid">Rejilla DA360</span> · <b id="s360-grid-val">8</b></span><input id="s360-grid" type="range" min="1" max="64" step="1" value="8"></label>
+        <label class="field" data-i18n-title="tip_s360_detail"><span><span data-i18n="detail">Detalle</span> · <b id="s360-detail-val">0 %</b></span><input id="s360-detail" type="range" min="0" max="100" step="5" value="0"></label>
       </div>
       <div class="two-col">
-        <div class="field"><span data-i18n="horizontal_sides">Caras horizontales</span>
+        <div class="field" data-i18n-title="tip_s360_sides"><span data-i18n="horizontal_sides">Caras horizontales</span>
           <div class="segmented" id="s360-sides"><button type="button" data-v="4">4</button><button type="button" data-v="6" class="active">6</button><button type="button" data-v="8">8</button></div></div>
-        <label class="field"><span><span data-i18n="pole_cutoff">Recorte arriba/abajo</span> · <b id="s360-cutoff-val">0 %</b></span><input id="s360-cutoff" type="range" min="0" max="40" step="2" value="0"></label>
+        <label class="field" data-i18n-title="tip_s360_cutoff"><span><span data-i18n="pole_cutoff">Recorte arriba/abajo</span> · <b id="s360-cutoff-val">0 %</b></span><input id="s360-cutoff" type="range" min="0" max="40" step="2" value="0"></label>
       </div>
       <label class="btn toggle-row" data-i18n-title="include_poles_title" title="Incluye cenit y nadir para cubrir toda la esfera 360°×180°. Con recorte arriba/abajo se usa solo el anillo horizontal."><span data-i18n="include_poles">Incluir techo y suelo (esfera completa)</span><input id="s360-poles" type="checkbox" checked></label>
       <label class="btn toggle-row" data-i18n-title="clean_edges_title" title="Quita rayas estiradas que aparecen al mirar de lado en saltos de profundidad."><span data-i18n="clean_edges">Limpiar bordes estirados</span><input id="s360-clean" type="checkbox"></label>
       <div class="two-col">
         <div class="field"><span data-i18n="tonal_enhance">Mejora tonal</span>
-          <div class="segmented" id="s360-enhance"><button type="button" data-v="none" class="active" data-i18n="opt_no">No</button><button type="button" data-v="soft" data-i18n="opt_soft">Suave</button><button type="button" data-v="classic" data-i18n="opt_classic">Clásico</button></div></div>
+          <div class="segmented" id="s360-enhance"><button type="button" data-v="none" class="active" data-i18n="opt_no" data-i18n-title="tip_enh_none">No</button><button type="button" data-v="soft" data-i18n="opt_soft" data-i18n-title="tip_enh_soft">Suave</button><button type="button" data-v="classic" data-i18n="opt_classic" data-i18n-title="tip_enh_classic">Clásico</button></div></div>
         <div class="field"><span data-i18n="deblur">Antitrepidación</span>
-          <div class="segmented" id="s360-deblur"><button type="button" data-v="none" class="active" data-i18n="opt_no">No</button><button type="button" data-v="low" data-i18n="opt_low">Bajo</button><button type="button" data-v="medium" data-i18n="opt_medium">Medio</button><button type="button" data-v="high" data-i18n="opt_high">Alto</button></div></div>
+          <div class="segmented" id="s360-deblur"><button type="button" data-v="none" class="active" data-i18n="opt_no" data-i18n-title="tip_deb_none">No</button><button type="button" data-v="low" data-i18n="opt_low" data-i18n-title="tip_deb_low">Bajo</button><button type="button" data-v="medium" data-i18n="opt_medium" data-i18n-title="tip_deb_med">Medio</button><button type="button" data-v="high" data-i18n="opt_high" data-i18n-title="tip_deb_high">Alto</button></div></div>
       </div>
       <div class="actions">
         <button id="s360-map" class="btn subtle hidden" type="button" data-i18n="view_da360_map">Ver mapa DA360</button>
@@ -167,6 +170,14 @@
   <div id="drop-overlay" class="drop-overlay hidden" data-i18n="drop_photos">Suelta para convertir en 3D</div>
 </main>
 
+<aside id="info-sidebar" class="info-sidebar">
+  <header>
+    <h2 data-i18n="info_title">Información de la foto</h2>
+    <button id="btn-info-close" class="btn icon" type="button" data-i18n-aria="close" data-i18n-title="close_esc" aria-label="Cerrar" title="Cerrar (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </header>
+  <div id="info-content" class="info-content"></div>
+</aside>
+
 <div id="blur-panel" class="popover-panel glass" popover="manual">
   <label class="field"><span data-i18n="blur">Desenfoque</span><input id="rng-blur" type="range" min="0" max="100" step="1" value="0"></label>
   <p class="muted" data-i18n="blur_hint">Haz clic en la escena en lo que quieras nítido.</p>
@@ -174,9 +185,9 @@
 <div id="enhance-panel" class="popover-panel enhance-panel glass" popover>
   <label class="btn toggle-row" data-i18n-title="clean_edges_title" title="Elimina las rayas estiradas que aparecen en los bordes de los objetos al mirar de lado."><span data-i18n="clean_edges">Limpiar bordes estirados</span><input id="chk-p-clean" type="checkbox"></label>
   <div class="field"><span data-i18n="tonal_enhance">Mejora tonal</span>
-    <div class="segmented" id="opt-p-enhance"><button type="button" data-v="none" class="active" data-i18n="opt_no">No</button><button type="button" data-v="soft" data-i18n="opt_soft">Suave</button><button type="button" data-v="classic" data-i18n="opt_classic">Clásico</button></div></div>
+    <div class="segmented" id="opt-p-enhance"><button type="button" data-v="none" class="active" data-i18n="opt_no" data-i18n-title="tip_enh_none">No</button><button type="button" data-v="soft" data-i18n="opt_soft" data-i18n-title="tip_enh_soft">Suave</button><button type="button" data-v="classic" data-i18n="opt_classic" data-i18n-title="tip_enh_classic">Clásico</button></div></div>
   <div class="field"><span data-i18n="deblur_photos">Antitrepidación (fotos movidas)</span>
-    <div class="segmented" id="opt-p-deblur"><button type="button" data-v="none" class="active" data-i18n="opt_no">No</button><button type="button" data-v="low" data-i18n="opt_low">Bajo</button><button type="button" data-v="medium" data-i18n="opt_medium">Medio</button><button type="button" data-v="high" data-i18n="opt_high">Alto</button></div></div>
+    <div class="segmented" id="opt-p-deblur"><button type="button" data-v="none" class="active" data-i18n="opt_no" data-i18n-title="tip_deb_none">No</button><button type="button" data-v="low" data-i18n="opt_low" data-i18n-title="tip_deb_low">Bajo</button><button type="button" data-v="medium" data-i18n="opt_medium" data-i18n-title="tip_deb_med">Medio</button><button type="button" data-v="high" data-i18n="opt_high" data-i18n-title="tip_deb_high">Alto</button></div></div>
   <div class="actions"><button id="btn-p-reset" class="btn subtle" type="button" data-i18n="clear_all">Quitar todo</button><button id="btn-p-apply" class="btn solid" type="button" data-i18n="reprocess">Reprocesar</button></div>
 </div>
 <div id="export-menu" class="menu glass" popover>

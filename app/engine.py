@@ -1651,6 +1651,7 @@ class Engine:
             "colors": np.power(np.clip(px.reshape(n, 3), 0, 1), 2.2).astype(np.float32),
             "opacities": np.full(n, 0.98, np.float32),
         }
+        self._backup_prev_splat(dst_spz)
         save_spz(g, dst_spz)
         time.sleep(0.2)
         return float(f_full), w0, h0, depth_stats(g["mean_vectors"][:, 2])
@@ -1790,6 +1791,7 @@ class Engine:
                 "colors": np.power(np.clip(px.reshape(n, 3), 0, 1), 2.2).astype(np.float32),
                 "opacities": np.full(n, 0.98, np.float32),
             }
+            self._backup_prev_splat(dst_spz)
             save_spz(g, dst_spz)
             return 690.0, w0, h0, depth_stats(np.linalg.norm(pos, axis=1)), False
 

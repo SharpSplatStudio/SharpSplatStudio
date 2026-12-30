@@ -110,8 +110,9 @@ h1 { flex: 1; font-size: 15px; font-weight: 600; }
 .topbar { position: absolute; left: 12px; right: 12px; top: 12px; display: flex; gap: 8px; pointer-events: none; z-index: 4; }
 .topbar > * { position: relative; pointer-events: auto; height: 38px; border-radius: 19px; }
 .topbar > .spacer { pointer-events: none; }
-#btn-help { width: 38px; anchor-name: --help; }
-body:has(#help-panel:popover-open) #btn-help { background: var(--selected); }
+#btn-info { width: 38px; }
+body.show-info #btn-info { background: var(--selected); }
+#btn-compare.active-cmp { background: rgba(154,141,255,.35); }
 #btn-show-list { width: 38px; display: none; }
 .no-sidebar #btn-show-list { display: inline-flex; }
 .title-bar { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 16px; }
@@ -139,8 +140,10 @@ body:has(#help-panel:popover-open) #btn-help { background: var(--selected); }
 #btn-export { anchor-name: --export; }
 #btn-blur { anchor-name: --blur; }
 #btn-enhance { anchor-name: --enhance; }
+#btn-help { anchor-name: --help; }
 body:has(#blur-panel:popover-open) #btn-blur { background: var(--selected); }
 body:has(#enhance-panel:popover-open) #btn-enhance { background: var(--selected); }
+body:has(#help-panel:popover-open) #btn-help { background: var(--selected); }
 #btn-blur.active-fx svg, #btn-enhance.active-fx svg { fill: currentColor; }
 @container (max-width: 990px) { .controls .wide-label { display: none; } }
 @container (max-width: 750px) {
@@ -190,13 +193,27 @@ h2 { font-size: 14px; font-weight: 600; }
 .menu:popover-open { display: grid; }
 .menu .btn { justify-content: flex-start; border-radius: 12px; }
 .tooltip { position-anchor: --focal; position-area: bottom span-right; position-try-fallbacks: flip-inline; margin-top: 18px; width: 330px; padding: 12px 16px; border-radius: 18px; line-height: 1.5; }
-.help-panel { position-anchor: --help; position-area: bottom span-left; position-try-fallbacks: flip-inline; margin-top: 10px; width: 320px; padding: 14px 16px; border-radius: 18px; gap: 10px; font-size: 12px; line-height: 1.45; }
+.help-panel { position-anchor: --help; position-area: top; position-try-fallbacks: flip-inline; margin-bottom: 18px; width: 320px; padding: 14px 16px; border-radius: 18px; gap: 10px; font-size: 12px; line-height: 1.45; }
 .help-panel:popover-open { display: grid; }
 .help-panel h3 { margin: 0; font-size: 14px; font-weight: 600; }
 .help-sec { display: grid; gap: 3px; color: var(--muted); }
 .help-sec strong { color: var(--fg); font-size: 12px; margin-bottom: 1px; }
 .help-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 kbd { display: inline-block; padding: 1px 5px; margin-right: 2px; border-radius: 5px; background: rgba(255,255,255,.14); border: 1px solid var(--line); font-family: inherit; font-size: 11px; color: var(--fg); }
+
+/* Right Info Sidebar */
+.info-sidebar { width: 285px; flex: none; display: none; flex-direction: column; padding: 12px 12px 14px; border-left: 1px solid var(--line); background: #0a0a0c; overflow-y: auto; }
+body.show-info .info-sidebar { display: flex; }
+.info-sidebar header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.info-sidebar h2 { font-size: 14px; font-weight: 600; }
+.info-content { display: grid; gap: 14px; padding-top: 12px; align-content: start; }
+.info-sec { display: grid; gap: 6px; }
+.info-sec h3 { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); opacity: .75; }
+.info-kv { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; }
+.info-kv span:first-child { color: var(--muted); opacity: .8; flex: none; }
+.info-kv span:last-child { text-align: right; overflow-wrap: anywhere; }
+.gps-map { width: 100%; aspect-ratio: 2 / 1; border-radius: 12px; background: #14131c; border: 1px solid var(--line); display: block; }
+.info-note { font-size: 11px; color: var(--muted); opacity: .75; }
 
 /* Modals */
 .modal { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; background: rgba(0,0,0,.45); z-index: 6; }

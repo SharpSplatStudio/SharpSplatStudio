@@ -5,81 +5,76 @@
 <h1 align="center">SharpSplatStudio</h1>
 
 <p align="center">
-  Turn regular photos and 360° equirectangular panoramas into interactive 3D Gaussian Splats locally on Windows — no PyTorch required.
+  Turn any photo or 360° panorama into an interactive 3D scene locally on Windows — free, fast, and 100% private.
 </p>
 
 <p align="center">
-  <img src="docs/ui-photos.jpg" width="100%" alt="SharpSplatStudio Photos 3D Viewer">
+  <a href="https://github.com/SharpSplatStudio/SharpSplatStudio/releases/latest"><b>Download for Windows (.exe)</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://huggingface.co/SharpSplatStudio/onnx-fp16">Pre-converted Models</a>
+  &nbsp;·&nbsp;
+  <a href="#controls--shortcuts">Controls</a>
+  &nbsp;·&nbsp;
+  <a href="#for-developers--technical-details">Technical Details</a>
 </p>
 
-## Live 3D Export Demos
+<p align="center">
+  <img src="docs/ui-photos.jpg" width="100%" alt="SharpSplatStudio 3D Viewer">
+</p>
 
-Real video exports generated directly inside SharpSplatStudio:
+## See It in Action
+
+Real video exports generated directly inside SharpSplatStudio from a single 2D photo:
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/demo-walkthrough-3d.gif" alt="Walking through a single-photo 3D Gaussian Splat (A-to-B export)"><br>
-      <sub><b>Walking through a single photo</b> — A-to-B round-trip export (SHARP + GeoCalib, 8.2 s on RTX)</sub>
+      <img src="docs/demo-walkthrough-3d.gif" alt="Walking through a single-photo 3D scene (A-to-B export)"><br>
+      <sub><b>Walk through a photo</b> — custom A-to-B camera path</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/demo-photo-3d.gif" alt="Single-photo 3D Gaussian Splat sway export"><br>
-      <sub><b>Single photo → 3D</b> — Sway parallax export</sub>
+      <img src="docs/demo-photo-3d.gif" alt="Single-photo 3D parallax sway export"><br>
+      <sub><b>3D parallax</b> — automatic sway export</sub>
     </td>
   </tr>
 </table>
 
 <details>
-<summary><b>More screenshots &amp; 360° demo (360° Mode, DA360 Depth Map &amp; Orbit export)</b></summary>
+<summary><b>More screenshots &amp; 360° demo (360° Mode, Depth Map &amp; Orbit export)</b></summary>
 <p align="center">
   <img src="docs/ui-360.jpg" width="49%" alt="360° Mode UI">
   <img src="docs/ui-da360-map.jpg" width="49%" alt="DA360 Depth Map">
 </p>
 <p align="center">
-  <img src="docs/demo-360-3d.gif" width="65%" alt="360 panorama 3D Gaussian Splat orbit export"><br>
-  <sub><b>360° Panorama → 3D</b> (SHARP + DA360 depth alignment, CC0 panorama by Poly Haven)</sub>
+  <img src="docs/demo-360-3d.gif" width="65%" alt="360 panorama 3D orbit export"><br>
+  <sub><b>360° Panorama → 3D</b> (CC0 panorama by Poly Haven)</sub>
 </p>
 </details>
 
----
+## What You Can Do
 
-## Features
+- **Photos to 3D in seconds**: drop any regular photo (JPEG, PNG, HEIC, WebP, AVIF, JPEG XL, or camera RAW) and explore it in interactive 3D.
+- **Dedicated 360° mode**: flip the `Photos | 360°` switch to turn 360° panoramas into walkable 3D scenes with Street View–style mouse controls.
+- **Export and share anywhere**:
+  - **MP4 videos** with preset motions (Orbit, Pan, Circle, Sway) or custom **A-to-B** camera paths.
+  - **4K snapshots** and **3D side-by-side stereo photos** for VR headsets or 3D TVs.
+  - **Standalone `.html` viewer**: a single offline file anyone can open with a double-click, no app needed.
+  - **3D Gaussian Splat files**: `.spz`, `.ply` (plus `.spx` / `.sog` with optional `gsbox.exe`).
+- **Works on your PC**: automatically picks the fastest option — NVIDIA RTX, any DirectX GPU (AMD / Intel / NVIDIA), or CPU.
+- **100% private & offline**: once the AI models are downloaded during setup, your photos never leave your computer.
+- **English & Spanish UI**: auto-detects your language with a one-click `EN / ES` switch.
 
-- **Single-photo 2D → 3D Gaussian Splatting** powered by Apple's **SHARP** running in **ONNX Runtime** (NVIDIA TensorRT RTX, DirectML for any GPU, or CPU).
-- **Dedicated 360° mode** (`Photos | 360°` switch): projects equirectangular panoramas (with or without `GPano` XMP metadata) into configurable perspective faces (4 / 6 / 8 sides, optional zenith/nadir poles, pole cutoff), aligns depth scales with **DA360** (spatial scale grid + detail blending) or multi-layer overlap alignment, and caches faces in RAM for fast re-alignment.
-- **Automatic focal-length estimation (EXIF-less photos)** via **GeoCalib** (ONNX FP16 + pure-NumPy Levenberg-Marquardt solver on CPU, zero VRAM overhead).
-- **Image & splat quality tools**: stretched-edge / flying-pixel cleanup on SHARP's native depth grid, in-memory tonal enhancement, and pure-NumPy Richardson-Lucy motion deblur.
-- **Interactive 3D viewer & exports**: Three.js + SparkJS viewer, depth slider, shallow depth-of-field blur, stereo SBS snapshots (`.jpg`, `.png`, `.webp`, `.avif`, `.jxl`), MP4 camera-path video export (via `ffmpeg`), standalone single-file `.html` viewer export, and `.spz` / `.ply` (plus `.spx` / `.sog` if `gsbox.exe` is present).
-- **Wide format support**: JPEG, PNG, WebP, HEIC/HEIF, AVIF, JPEG XL, JPEG 2000, TIFF, BMP, and camera RAW files (via `rawpy`).
-- **Bilingual UI (English / Spanish)**: auto-detects OS language with an instant `ES / EN` switch in the sidebar.
-- **Offline runtime**: once models are downloaded, the app runs 100% locally with zero network calls.
+## Install on Windows
 
-## Quick Start (Windows)
+1. Download **`SharpSplatStudio-Setup-1.0.0.exe`** from the [**Latest Release**](https://github.com/SharpSplatStudio/SharpSplatStudio/releases/latest).
+2. Run the installer — no administrator privileges required. It sets up everything automatically, detects your GPU, downloads the AI models (~1.5 GB, once), and adds Desktop, Start Menu, and *Send To* shortcuts.
+3. Open **SharpSplatStudio** and drop a photo!
 
-### Option 1: One-click Windows Installer (Recommended)
-1. Download **`SharpSplatStudio-Setup-1.0.0.exe`** from the [Releases](https://github.com/SharpSplatStudio/SharpSplatStudio/releases) page.
-2. Run the installer — it sets up the lightweight Python 3.13 environment (no PyTorch), auto-detects NVIDIA TensorRT RTX / DirectML / CPU, downloads the pre-converted **ONNX FP16 models** (~1.5 GB) from [SharpSplatStudio/onnx-fp16](https://huggingface.co/SharpSplatStudio/onnx-fp16), and creates Desktop, Start Menu, and *Send To* shortcuts.
-3. Launch **SharpSplatStudio**.
+> Missing models can also be downloaded anytime inside the app via **Compute engine → Download models**.
 
-### Option 2: From Source
-1. Clone this repository and run **`Install SharpSplatStudio.bat`** (one-time setup).
-2. Launch **SharpSplatStudio** from your Desktop or Start Menu.
+## Controls & Shortcuts
 
-> You can also download missing models later from inside the app (**Compute engine → Download models**) or via CLI:
-> ```powershell
-> .venv\Scripts\python.exe app\engine.py --download-models
-> ```
-> If you prefer converting the upstream PyTorch weights locally instead of downloading pre-converted ONNX files, run **`Convert Models.bat`** (and see `tools/convert_da360.py` / `tools/convert_geocalib.py`).
-
-### Building the Installer Locally
-Install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and compile `installer/SharpSplatStudio.iss`:
-```powershell
-ISCC.exe installer\SharpSplatStudio.iss
-```
-
-## Controls & Keyboard Shortcuts
-
-You can also view this cheatsheet anytime inside the app via the **`ⓘ`** button in the top-right corner.
+You can open this cheatsheet anytime inside the app via the **`ⓘ`** button in the top-right corner.
 
 | Mode | Input | Action |
 |---|---|---|
@@ -97,10 +92,41 @@ You can also view this cheatsheet anytime inside the app via the **`ⓘ`** butto
 | **General** | `Ctrl + W` | Delete selected scene(s) |
 | | `Esc` | Close active panel / dialog |
 
-> Turn **Free** **OFF** in the bottom dock to lock all movement keys and restrict camera travel.
+> Turn **Free** **OFF** in the bottom dock to lock all movement keys and keep the camera close to the original viewpoint.
 
-## Development & Tests
+---
 
+## For Developers & Technical Details
+
+### Architecture & AI Pipeline
+- **Zero-PyTorch runtime**: runs lightweight Python 3.13 + **ONNX Runtime** (NVIDIA TensorRT RTX EP, DirectML EP, or CPU) inside a dedicated worker subprocess with automatic fallback and GPU duty-cycle throttling.
+- **Single-photo 3D (`sharp_fp16.onnx`)**: Apple's **SHARP** converted to ONNX FP16 (with `gaussian_composer`, `init_model`, and I/O kept in FP32 to preserve opacity/scale precision) and pure-NumPy pre/post-processing.
+- **360° pipeline (`da360_fp16.onnx`)**: projects equirectangular panoramas (with or without `GPano` XMP) into 4 / 6 / 8 horizontal faces plus optional zenith/nadir or symmetric pole cutoff, aligns per-face depth via **DA360** (spatial scale grid + detail blending) or multi-layer overlap alignment, and caches faces in RAM for fast re-alignment.
+- **EXIF-less focal length estimation (`geocalib_fp16.onnx`)**: **GeoCalib** perspective-fields ONNX FP16 + pure-NumPy Levenberg-Marquardt solver running on CPU (0 VRAM).
+- **Quality filters**: depth-discontinuity flying-pixel & ray-aligned needle cleanup on SHARP's native `2 × 768 × 768` depth grid, in-memory tonal enhancement, and pure-NumPy Richardson-Lucy motion deblur.
+- **Frontend**: local FastAPI + `pywebview` shell rendering with **Three.js** and **SparkJS** (depth stretching, portrait depth-of-field blur, live ETA countdown, and `ffmpeg` video encoding).
+
+### Run from Source
+
+```powershell
+git clone https://github.com/SharpSplatStudio/SharpSplatStudio.git
+cd SharpSplatStudio
+```
+
+Run **`Install SharpSplatStudio.bat`** (one-time setup: installs `uv`, Python 3.13 `.venv`, GPU backend, shortcuts, and offers to download the pre-converted ONNX FP16 models from [SharpSplatStudio/onnx-fp16](https://huggingface.co/SharpSplatStudio/onnx-fp16)).
+
+<details>
+<summary><b>CLI model download, local PyTorch → ONNX conversion, tests &amp; installer build</b></summary>
+
+#### Download pre-converted models via CLI
+```powershell
+.venv\Scripts\python.exe app\engine.py --download-models
+```
+
+#### Convert upstream PyTorch weights locally (optional)
+Run **`Convert Models.bat`** for Apple SHARP, or use `tools/convert_da360.py` and `tools/convert_geocalib.py` for DA360 and GeoCalib.
+
+#### Run tests & validation
 ```powershell
 # Unit & integration tests (offline, mock engine, no GPU required)
 .venv\Scripts\python.exe tools\test_app.py
@@ -109,6 +135,14 @@ You can also view this cheatsheet anytime inside the app via the **`ⓘ`** butto
 # Validate ONNX FP16 accuracy & speed against PyTorch FP32 references
 .venv\Scripts\python.exe tools\validate.py
 ```
+
+#### Build the Windows `.exe` installer
+Install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and compile:
+```powershell
+ISCC.exe installer\SharpSplatStudio.iss
+```
+
+</details>
 
 ## License & Third-Party Models
 

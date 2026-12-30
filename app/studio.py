@@ -806,6 +806,12 @@ def _start_server(port: int) -> uvicorn.Server:
 
 
 def _open_pywebview(url: str) -> bool:
+    if sys.platform == "win32":
+        import ctypes
+
+        # Separate taskbar identity from pythonw.exe so Windows uses our window icon.
+        with suppress(Exception):
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(f"{APP_NAME}.App")
     try:
         import webview
         from webview.guilib import initialize
@@ -818,10 +824,12 @@ def _open_pywebview(url: str) -> bool:
         return False
     key = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"
     os.environ[key] = f"{os.environ.get(key, '')} {subprocess.list2cmdline(NO_NETWORK_FLAGS)}".strip()
+    icon = APP_DIR / "icon.ico"
     try:
         webview.create_window(APP_NAME, url, width=1400, height=880, min_size=(900, 600),
                               background_color="#000000")
-        webview.start(private_mode=False, storage_path=str(BASE_DIR / "window_data"))
+        webview.start(private_mode=False, storage_path=str(BASE_DIR / "window_data"),
+                      icon=str(icon) if icon.is_file() else None)
         return True
     except Exception:
         LOG.exception("pywebview failed")

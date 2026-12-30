@@ -8,6 +8,35 @@
   Turn regular photos and 360° equirectangular panoramas into interactive 3D Gaussian Splats locally on Windows — no PyTorch required.
 </p>
 
+<p align="center">
+  <img src="docs/ui-photos.jpg" width="100%" alt="SharpSplatStudio Photos 3D Viewer">
+</p>
+
+## Live 3D Export Demos
+
+Real video exports generated directly inside SharpSplatStudio (single photo on the left, 360° equirectangular panorama with DA360 depth alignment on the right):
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/demo-photo-3d.gif" alt="Single-photo 3D Gaussian Splat sway export"><br>
+      <sub><b>Single photo → 3D</b> (SHARP + GeoCalib focal estimation, 7.5 s on RTX)</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/demo-360-3d.gif" alt="360 panorama 3D Gaussian Splat orbit export"><br>
+      <sub><b>360° Panorama → 3D</b> (SHARP + DA360 depth alignment, CC0 panorama by Poly Haven)</sub>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><b>More screenshots (360° Mode &amp; DA360 Depth Map)</b></summary>
+<p align="center">
+  <img src="docs/ui-360.jpg" width="49%" alt="360° Mode UI">
+  <img src="docs/ui-da360-map.jpg" width="49%" alt="DA360 Depth Map">
+</p>
+</details>
+
 ---
 
 ## Features

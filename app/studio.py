@@ -44,7 +44,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from PIL import Image, ImageFilter  # noqa: E402
 
-from engine import EXTENSIONS, Engine, Library, export_splat, find_gsbox, stretch_splat  # noqa: E402
+from engine import EXTENSIONS, Engine, Library, export_splat, find_gsbox, read_photo_info, stretch_splat  # noqa: E402
 
 APP_NAME = "SharpSplatStudio"
 DEFAULT_PORT = 47815  # fixed port so browser localStorage persists UI preferences
@@ -160,7 +160,32 @@ def bye():
 
 @app.get("/api/library")
 def list_library():
-    return [e.__dict__ for e in lib.list_all()]
+    out = []
+    for e in lib.list_all():
+        d = dict(e.__dict__)
+        d["has_prev"] = (lib.scene_dir(e.id) / "splat_prev.spz").exists()
+        out.append(d)
+    return out
+
+
+@app.get("/api/info/{scene_id}")
+def scene_info(scene_id: str):
+    e = _entry_or_404(scene_id)
+    folder = lib.scene_dir(scene_id)
+    photo = read_photo_info(folder / e.file) if e.file and (folder / e.file).exists() else {}
+    return {"entry": e.__dict__, "photo": photo}
+
+
+@app.post("/api/open_map/{scene_id}")
+def open_map(scene_id: str):
+    e = _entry_or_404(scene_id)
+    folder = lib.scene_dir(scene_id)
+    gps = read_photo_info(folder / e.file).get("gps") if e.file and (folder / e.file).exists() else None
+    if not gps:
+        raise HTTPException(404, "La foto no tiene coordenadas GPS")
+    lat, lon = gps["lat"], gps["lon"]
+    webbrowser.open(f"https://www.openstreetmap.org/?mlat={lat:.6f}&mlon={lon:.6f}#map=15/{lat:.6f}/{lon:.6f}")
+    return {"ok": True}
 
 
 @app.post("/api/upload")

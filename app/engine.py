@@ -216,6 +216,121 @@ def read_exif_focal(path: Path) -> tuple[float | None, str]:
     return _focal_from_exif(_read_exif(path))
 
 
+def _exif_float(val) -> float | None:
+    try:
+        v = float(val)
+        return v if math.isfinite(v) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _decode_gps(gps_ifd: dict) -> dict | None:
+    """Decode EXIF GPS IFD (0x8825) into decimal degrees {lat, lon, alt}."""
+    if not gps_ifd:
+        return None
+
+    def dms(vals) -> float | None:
+        if not vals or len(vals) < 3:
+            return None
+        parts = [_exif_float(x) for x in vals[:3]]
+        if any(p is None for p in parts):
+            return None
+        return parts[0] + parts[1] / 60.0 + parts[2] / 3600.0
+
+    lat = dms(gps_ifd.get(2))
+    lon = dms(gps_ifd.get(4))
+    if lat is None or lon is None:
+        return None
+    if str(gps_ifd.get(1, "N")).upper().startswith("S"):
+        lat = -lat
+    if str(gps_ifd.get(3, "E")).upper().startswith("W"):
+        lon = -lon
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+        return None
+    alt = _exif_float(gps_ifd.get(6))
+    if alt is not None and gps_ifd.get(5) in (1, b"\x01"):
+        alt = -alt
+    out = {"lat": round(lat, 6), "lon": round(lon, 6)}
+    if alt is not None:
+        out["alt"] = round(alt, 1)
+    return out
+
+
+def read_photo_info(path: Path) -> dict:
+    """Extract camera EXIF, shooting parameters, file stats, and GPS coordinates locally."""
+    info: dict = {"format": path.suffix.lstrip(".").upper()}
+    with suppress(OSError):
+        info["size_bytes"] = path.stat().st_size
+
+    base_exif = None
+    try:
+        with Image.open(path) as im:
+            base_exif = im.getexif()
+    except Exception:
+        pass
+    if (base_exif is None or not len(base_exif)) and path.suffix.lower() in RAW_EXTS:
+        with suppress(Exception):
+            import rawpy  # noqa: WPS433
+
+            with rawpy.imread(str(path)) as raw:
+                thumb = raw.extract_thumb()
+            if thumb.format == rawpy.ThumbFormat.JPEG:
+                with Image.open(io.BytesIO(thumb.data)) as im:
+                    base_exif = im.getexif()
+
+    if base_exif is None:
+        return info
+
+    exif = {}
+    with suppress(Exception):
+        exif = dict(base_exif.get_ifd(0x8769))
+    gps_ifd = {}
+    with suppress(Exception):
+        gps_ifd = dict(base_exif.get_ifd(0x8825))
+
+    make = str(base_exif.get(0x010F) or "").strip()
+    model = str(base_exif.get(0x0110) or "").strip()
+    if make and model:
+        info["camera"] = model if model.lower().startswith(make.lower()) else f"{make} {model}"
+    elif model or make:
+        info["camera"] = model or make
+
+    lens = str(exif.get(0xA434) or "").strip()
+    if lens:
+        info["lens"] = lens
+
+    f_mm = _exif_float(exif.get(0x920A))
+    if f_mm and f_mm > 0:
+        info["focal_mm"] = round(f_mm, 1)
+    f35 = _exif_float(exif.get(0xA405))
+    if f35 and f35 >= 1:
+        info["focal_35mm"] = round(f35, 1)
+
+    ap = _exif_float(exif.get(0x829D))
+    if ap and ap > 0:
+        info["aperture"] = f"f/{ap:g}"
+
+    exp = _exif_float(exif.get(0x829A))
+    if exp and exp > 0:
+        info["shutter"] = f"1/{round(1 / exp)} s" if exp < 0.5 else f"{exp:g} s"
+
+    iso = exif.get(0x8827)
+    if isinstance(iso, (tuple, list)):
+        iso = iso[0] if iso else None
+    iso_n = _exif_float(iso)
+    if iso_n and iso_n > 0:
+        info["iso"] = int(iso_n)
+
+    taken = str(exif.get(0x9003) or base_exif.get(0x0132) or "").strip()
+    if taken:
+        info["taken"] = taken
+
+    gps = _decode_gps(gps_ifd)
+    if gps:
+        info["gps"] = gps
+    return info
+
+
 def _develop_raw(raw) -> Image.Image:
     """RAW -> unrotated RGB. Uses the embedded preview directly if it covers INTERNAL_SIZE;
     otherwise develops full-res RAW while matching its per-channel histogram to the camera preview."""
@@ -1277,38 +1392,54 @@ class Engine:
         self._last_post = None
         self._closing = False
         self._parked: list[str] = []
-        self._job_t0 = 0.0
-        self._job_total = 0.0
-        self._job_steps_done = 0
-        self._job_steps_total = 0
-        self._sec_per_photo: float | None = None
+        self._timings: dict = dict(disk_cfg.get("timings") or {})
+        self._phase_t0 = 0.0
+        self._phase_est = 0.0
+        self._rem_after = 0.0
         threading.Thread(target=self._loop, daemon=True, name="engine").start()
 
-    def _est_photo_sec(self) -> float:
-        if self._sec_per_photo is not None:
-            return self._sec_per_photo
-        b = self.benchmarks.get(self.device)
-        if b and b.get("model") is not None:
-            return float(b["model"]) + 2.5
+    def _dev_timing(self, key: str, defaults: tuple[float, float, float]) -> float:
+        """Return persisted EMA seconds for (tensorrt, directml, cpu) on this PC."""
         if MOCK_MODE:
-            return 0.5
-        if self.device == "tensorrt":
-            return 4.5
-        if self.device.startswith("directml"):
-            return 7.5
-        return 45.0
+            return 0.4
+        dev = self.device or "cpu"
+        saved = self._timings.get(dev, {}).get(key)
+        if isinstance(saved, (int, float)) and saved > 0.1:
+            return float(saved)
+        if key in ("photo", "face"):
+            b = self.benchmarks.get(dev)
+            if b and b.get("model") is not None:
+                return float(b["model"]) + (2.5 if key == "photo" else 0.8)
+        if dev == "tensorrt":
+            return defaults[0]
+        if dev.startswith("directml"):
+            return defaults[1]
+        return defaults[2]
+
+    def _record_timing(self, key: str, seconds: float) -> None:
+        if MOCK_MODE or not self.device or seconds <= 0.1 or seconds > 600:
+            return
+        dev_map = dict(self._timings.get(self.device) or {})
+        prev = dev_map.get(key)
+        dev_map[key] = round(seconds if not prev else 0.65 * float(prev) + 0.35 * seconds, 2)
+        self._timings[self.device] = dev_map
+        with suppress(OSError):
+            self._save_settings(timings=self._timings)
+
+    def _set_eta_phase(self, phase_est: float, rem_after: float = 0.0) -> None:
+        self._phase_t0 = time.time()
+        self._phase_est = max(0.5, float(phase_est))
+        self._rem_after = max(0.0, float(rem_after))
 
     def _eta_seconds(self) -> tuple[int | None, int | None]:
-        if not self.current or self._job_t0 <= 0:
+        if not self.current or self._phase_t0 <= 0:
             return None, None
-        elapsed = max(0.0, time.time() - self._job_t0)
-        if self._job_steps_total > 1 and self._job_steps_done > 0:
-            rem = (elapsed / self._job_steps_done) * max(0, self._job_steps_total - self._job_steps_done)
-        else:
-            rem = max(1.0, self._job_total - elapsed)
-        eta_cur = max(1, int(round(rem)))
+        elapsed = max(0.0, time.time() - self._phase_t0)
+        rem = max(0.0, self._phase_est - elapsed) + self._rem_after
+        eta_cur = 0 if rem < 1.0 else int(round(rem))
         q = self.queue.qsize()
-        eta_all = max(eta_cur, int(round(rem + q * self._est_photo_sec())))
+        photo_s = self._dev_timing("photo", (8.0, 11.0, 45.0))
+        eta_all = eta_cur if q == 0 else max(1, int(round(rem + q * photo_s)))
         return eta_cur, eta_all
 
     @property
@@ -1597,24 +1728,32 @@ class Engine:
             with self.library._lock:
                 self.active.discard(e.id)
                 if not self.active:
-                    self._job_t0 = 0.0
-                    self._job_steps_done = self._job_steps_total = 0
+                    self._phase_t0 = 0.0
+                    self._phase_est = self._rem_after = 0.0
+
+    def _backup_prev_splat(self, dst_spz: Path) -> None:
+        if dst_spz.exists():
+            with suppress(OSError):
+                shutil.copy2(dst_spz, dst_spz.with_name("splat_prev.spz"))
 
     def _finalize(self, e: Entry, folder: Path, ndc: dict[str, np.ndarray],
                   f_px: float, w: int, h: int, t0: float, clean_edges: bool = False) -> None:
         """Background CPU stage (unproject + optional edge cleanup + SPZ) overlapped with next GPU inference."""
         try:
+            photo_s = self._dev_timing("photo", (8.0, 11.0, 45.0))
+            self._set_eta_phase(max(2.0, photo_s * 0.35), 0.0)
             met = unproject_gaussians(ndc, f_px, w, h)
             if clean_edges:
                 met = clean_stretched_edges(met)
-            save_spz(met, folder / "splat.spz")
+            dst_spz = folder / "splat.spz"
+            self._backup_prev_splat(dst_spz)
+            save_spz(met, dst_spz)
             n, dmin, dfocus, dmax = depth_stats(met["mean_vectors"][:, 2])
             e.focal_px, e.width, e.height = f_px, w, h
             e.n_gaussians, e.depth_min, e.depth_focus, e.depth_max = n, dmin, dfocus, dmax
             e.splat = "splat.spz"
             e.seconds = round(time.time() - t0, 1)
-            if e.seconds > 0.2 and not MOCK_MODE:
-                self._sec_per_photo = e.seconds if self._sec_per_photo is None else 0.7 * self._sec_per_photo + 0.3 * e.seconds
+            self._record_timing("photo", time.time() - t0)
             e.status = "ready"
         except Exception as exc:  # noqa: BLE001
             LOG.error("Post-processing error for %s\n%s", e.id, traceback.format_exc())
@@ -1686,16 +1825,19 @@ class Engine:
 
                 gaussians = []
                 fut = None
-                self._job_steps_total = len(active_faces) + 2
-                self._job_steps_done = 0
-                self._job_total = len(active_faces) * self._est_photo_sec() + 8.0
+                face_s = self._dev_timing("face", (3.2, 4.8, 38.0))
+                merge_s = self._dev_timing("merge360", (9.0, 10.0, 12.0))
+                da_extra = 1.5 if cfg["alignment"] == "da360" and da360_available(self.models) else 0.0
                 for i, (face, face_img) in enumerate(zip(active_faces, projections), 1):
                     self.detail = f"360° · cara {i}/{len(active_faces)}"
+                    self._set_eta_phase(face_s, (len(active_faces) - i) * face_s + da_extra + merge_s)
+                    tf = time.time()
                     ndc = self._session.infer(resize_input(face_img), face.f_px / face.width)
                     if fut is not None:
                         gaussians.append(fut.result())
                     fut = self._post.submit(unproject_gaussians, ndc, face.f_px, face.width, face.height)
-                    self._job_steps_done = i
+                    self._record_timing("face", time.time() - tf)
+                    face_s = self._dev_timing("face", (3.2, 4.8, 38.0))
                 if fut is not None:
                     gaussians.append(fut.result())
 
@@ -1728,13 +1870,17 @@ class Engine:
             }
 
             self.detail = "360° · alineando y fusionando…"
+            self._set_eta_phase(self._dev_timing("merge360", (9.0, 10.0, 12.0)), 0.0)
+            tm = time.time()
             gs_in = [clean_stretched_edges(g) for g in gaussians] if cfg.get("clean_edges") else gaussians
             met = sphere.merge_sphere(
                 active_faces, gs_in, info, _quat_from_rot,
                 alignment=cfg["alignment"], disp_pano=disp_pano,
                 grid_res=cfg["grid"], detail=cfg["detail"],
             )
+            self._backup_prev_splat(dst_spz)
             save_spz(met, dst_spz)
+            self._record_timing("merge360", time.time() - tm)
             radii = np.linalg.norm(met["mean_vectors"], axis=1)
             return active_faces[0].f_px, w0, h0, depth_stats(radii), disp_pano is not None
         finally:
@@ -1749,10 +1895,8 @@ class Engine:
             self.active.add(scene_id)
             folder = self.library.scene_dir(scene_id)
         t0 = time.time()
-        self._job_t0 = t0
-        self._job_steps_done = 0
-        self._job_steps_total = 1
-        self._job_total = self._est_photo_sec()
+        photo_s = self._dev_timing("photo", (8.0, 11.0, 45.0))
+        self._set_eta_phase(photo_s * 0.65, photo_s * 0.35)
         delegated = False
         try:
             e.status, e.error = "processing", ""

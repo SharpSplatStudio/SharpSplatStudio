@@ -997,6 +997,7 @@ $("#btn-hide-list").onclick = () => setSidebarHidden(true);
 $("#btn-show-list").onclick = () => setSidebarHidden(false);
 
 $("#btn-reset-view").onclick = () => { if (!current) return; rollAngle = 0; resetView(current, true); };
+$("#chk-free").checked = localStorage.getItem("defaultFree") !== "0";
 $("#chk-free").onchange = (ev) => { if (!ev.target.checked) pressed.clear(); applyLimits(ev.target.checked); };
 const updateBackdropVisibility = () => { backdrop.mesh.visible = $("#chk-backdrop").checked && !!current && !current.is_sphere; requestFrame(300); };
 $("#chk-backdrop").checked = !localStorage.getItem("noBackdrop");
@@ -1792,6 +1793,87 @@ $("#stitch-go").onclick = async () => {
 };
 
 // ---------------------------------------------------------------------------
+// App Settings modal (Library folder, Default Photo Enhance, Viewer defaults)
+// ---------------------------------------------------------------------------
+let origLibDir = "";
+for (const g of ["set-p-enhance", "set-p-deblur"]) {
+  $(`#${g}`).addEventListener("click", (ev) => {
+    const b = ev.target.closest("button");
+    if (b) setSegmented(g, b.dataset.v);
+  });
+}
+$("#btn-settings").onclick = async () => {
+  try {
+    const s = await api("/api/settings");
+    origLibDir = s.library_dir || "";
+    $("#set-lib-dir").value = origLibDir;
+    const ps = s.settings_photo || {};
+    $("#set-p-clean").checked = !!ps.clean_edges;
+    setSegmented("set-p-enhance", ps.enhance || "none");
+    setSegmented("set-p-deblur", ps.deblur || "none");
+    $("#set-free").checked = localStorage.getItem("defaultFree") !== "0";
+    $("#set-backdrop").checked = !localStorage.getItem("noBackdrop");
+    $("#settings-modal").classList.remove("hidden");
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
+$("#set-close").onclick = () => $("#settings-modal").classList.add("hidden");
+$("#settings-modal").onclick = (ev) => { if (ev.target === $("#settings-modal")) $("#set-close").click(); };
+$("#set-lib-pick").onclick = async () => {
+  try {
+    const r = await api("/api/pick_folder", { method: "POST" });
+    if (r.path) $("#set-lib-dir").value = r.path;
+    else showToast(t("settings_pick_headless"));
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
+$("#set-save").onclick = async () => {
+  const newDir = $("#set-lib-dir").value.trim();
+  const body = {
+    settings_photo: {
+      clean_edges: $("#set-p-clean").checked,
+      enhance: getSegmented("set-p-enhance"),
+      deblur: getSegmented("set-p-deblur"),
+    },
+  };
+  const dirChanged = newDir && newDir !== origLibDir;
+  if (dirChanged) body.library_dir = newDir;
+  $("#set-save").disabled = true;
+  try {
+    const res = await api("/api/settings", jsonReq("POST", body));
+    localStorage.setItem("defaultFree", $("#set-free").checked ? "1" : "0");
+    localStorage.setItem("noBackdrop", $("#set-backdrop").checked ? "" : "1");
+    $("#chk-free").checked = $("#set-free").checked;
+    $("#chk-backdrop").checked = $("#set-backdrop").checked;
+    applyLimits($("#chk-free").checked);
+    updateBackdropVisibility();
+    $("#set-close").click();
+    if (dirChanged) {
+      infoCache.clear();
+      checkedIds.clear();
+      selectedId = null;
+      hideViewer();
+      lastLibV = null;
+      listSig = "";
+      activeFolder = "*";
+      localStorage.setItem("folder", "*");
+      await refresh();
+      const first = visibleEntries().find((e) => e.status === "ready");
+      if (first) selectSingle(first.id);
+      showToast(t("settings_lib_switched", { dir: res.library_dir }));
+    } else {
+      showToast(t("settings_saved"));
+    }
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    $("#set-save").disabled = false;
+  }
+};
+
+// ---------------------------------------------------------------------------
 // Language switcher (ES / EN)
 // ---------------------------------------------------------------------------
 function refreshLanguageUI() {
@@ -1826,13 +1908,15 @@ window.addEventListener("keydown", (ev) => {
   const mapOpen = !$("#map-modal").classList.contains("hidden");
   const engineOpen = !$("#engine-modal").classList.contains("hidden");
   const stitchOpen = !$("#stitch-modal").classList.contains("hidden");
+  const settingsOpen = !$("#settings-modal").classList.contains("hidden");
   const inVideo = dockMode === "video" || exporting;
+  if (ev.key === "Escape" && settingsOpen) { $("#set-close").click(); return; }
   if (ev.key === "Escape" && stitchOpen) { $("#stitch-close").click(); return; }
   if (ev.key === "Escape" && mapOpen) { $("#map-close").click(); return; }
   if (ev.key === "Escape" && dockMode === "confirm") { cancelConfirm(); return; }
   if (ev.ctrlKey && ev.code === "KeyW") {
     ev.preventDefault();
-    if (!ev.repeat && !inVideo && !engineOpen && !mapOpen && !stitchOpen) {
+    if (!ev.repeat && !inVideo && !engineOpen && !mapOpen && !stitchOpen && !settingsOpen) {
       dockMode === "confirm" && onConfirm === deleteSelected ? deleteSelected() : promptDelete();
     }
     return;
@@ -1842,7 +1926,7 @@ window.addEventListener("keydown", (ev) => {
   else if (ev.key === "Escape" && dockMode === "settings360") $("#s360-close").click();
   else if (ev.key === "Escape") { blurPanel.hidePopover(); enhancePanel.hidePopover(); $("#help-panel").hidePopover(); if (document.body.classList.contains("show-info")) setInfoOpen(false); }
   if (ev.target.matches?.("input[type=range]") && ev.code.startsWith("Arrow")) return;
-  if (!(ev.code in moveKeys) || !current || !$("#chk-free").checked || (inVideo && !(inABMode() && !preview)) || engineOpen || mapOpen || stitchOpen) return;
+  if (!(ev.code in moveKeys) || !current || !$("#chk-free").checked || (inVideo && !(inABMode() && !preview)) || engineOpen || mapOpen || stitchOpen || settingsOpen) return;
   ev.preventDefault();
   pressed.add(ev.code);
 });

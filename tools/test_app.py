@@ -796,6 +796,27 @@ def _test_multi_photo_stitch(td: Path) -> None:
     e = studio.lib.get(sid)
     assert e and len(e.stitch_files) == 3 and not e.is_sphere and (studio.lib.scene_dir(sid) / "splat.spz").exists()
 
+    # Settings: default settings_photo + live library_dir switch + forbidden internal path rejection
+    alt_lib = td / "alt_library"
+    old_lib = studio.lib
+    try:
+        try:
+            studio._validate_library_target(str(studio.BASE_DIR / "models"))
+            raise AssertionError("should reject internal models dir")
+        except ValueError:
+            pass
+        req_set = SimpleNamespace(json=lambda: asyncio.sleep(0, result={
+            "library_dir": str(alt_lib),
+            "settings_photo": {"clean_edges": True, "enhance": "soft", "deblur": "none"},
+        }))
+        res_set = asyncio.run(studio.save_settings(req_set))
+        assert Path(res_set["library_dir"]).resolve() == alt_lib.resolve()
+        assert res_set["settings_photo"]["clean_edges"] is True and res_set["settings_photo"]["enhance"] == "soft"
+        assert studio.lib.root.resolve() == alt_lib.resolve() and studio.engine.library.root.resolve() == alt_lib.resolve()
+    finally:
+        studio.engine.switch_library(old_lib)
+        studio.lib = old_lib
+
 
 def _test_model_download(td: Path) -> None:
     """Offline unit test for missing_models() and atomic download_models()."""

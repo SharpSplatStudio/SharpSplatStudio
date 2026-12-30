@@ -25,6 +25,7 @@
   <header>
     <h1 data-i18n="library">Biblioteca</h1>
     <button id="btn-lang" class="btn subtle small" type="button" data-i18n-title="lang_title" title="Cambiar idioma (ES / EN)">ES</button>
+    <button id="btn-settings" class="btn icon" type="button" data-i18n-aria="settings_title" data-i18n-title="settings_title" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     <button id="btn-new-folder" class="btn icon" type="button" data-i18n-aria="new_folder" data-i18n-title="new_folder_title" aria-label="Nueva carpeta" title="Crear una carpeta dentro de la biblioteca. Para mover escenas, arrástralas encima (con varias marcadas se mueven todas)."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4.3l2 2H19A1.5 1.5 0 0 1 20.5 9v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5zM12 10.5v5M9.5 13h5"/></svg></button>
     <button id="btn-hide-list" class="btn icon" type="button" data-i18n-aria="hide_library" data-i18n-title="hide_library" aria-label="Ocultar la biblioteca" title="Ocultar la biblioteca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5zM9.5 5v14"/></svg></button>
   </header>
@@ -184,6 +185,41 @@
         <div class="spacer"></div>
         <button id="stitch-close" class="btn subtle" type="button" data-i18n="cancel">Cancelar</button>
         <button id="stitch-go" class="btn solid" type="button" disabled data-i18n="stitch_start">Unir y generar 3D</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="settings-modal" class="modal hidden">
+    <div class="dialog glass settings-dialog">
+      <h2 data-i18n="settings_title">Ajustes</h2>
+      <div class="set-sec">
+        <strong data-i18n="settings_lib_hdr">Carpeta de biblioteca</strong>
+        <p class="set-tip" data-i18n="settings_lib_tip">Recomendado: un disco SSD con buen espacio libre (cada escena 3D ocupa ~15–40 MB y en SSD carga mucho más rápido).</p>
+        <div class="set-path-row">
+          <input id="set-lib-dir" type="text" spellcheck="false">
+          <button id="set-lib-pick" class="btn subtle small" type="button" data-i18n="settings_browse">Elegir…</button>
+        </div>
+        <span class="set-note" data-i18n="settings_lib_note">Cambiarla no borra tu carpeta anterior; simplemente cambia la biblioteca activa.</span>
+      </div>
+      <div class="set-sec">
+        <strong data-i18n="settings_enhance_hdr">Mejora por defecto (fotos nuevas)</strong>
+        <label class="btn toggle-row" data-i18n-title="clean_edges_title"><span data-i18n="clean_edges">Limpiar bordes estirados</span><input id="set-p-clean" type="checkbox"></label>
+        <div class="two-col">
+          <div class="field"><span data-i18n="tonal_enhance">Mejora tonal</span>
+            <div class="segmented" id="set-p-enhance"><button type="button" data-v="none" class="active" data-i18n="opt_no" data-i18n-title="tip_enh_none">No</button><button type="button" data-v="soft" data-i18n="opt_soft" data-i18n-title="tip_enh_soft">Suave</button><button type="button" data-v="classic" data-i18n="opt_classic" data-i18n-title="tip_enh_classic">Clásico</button></div></div>
+          <div class="field"><span data-i18n="deblur">Antitrepidación</span>
+            <div class="segmented" id="set-p-deblur"><button type="button" data-v="none" class="active" data-i18n="opt_no" data-i18n-title="tip_deb_none">No</button><button type="button" data-v="low" data-i18n="opt_low" data-i18n-title="tip_deb_low">Bajo</button><button type="button" data-v="medium" data-i18n="opt_medium" data-i18n-title="tip_deb_med">Medio</button><button type="button" data-v="high" data-i18n="opt_high" data-i18n-title="tip_deb_high">Alto</button></div></div>
+        </div>
+      </div>
+      <div class="set-sec">
+        <strong data-i18n="settings_viewer_hdr">Visor por defecto</strong>
+        <label class="btn toggle-row"><span data-i18n="settings_free_default">Empezar con modo «Libre» activado</span><input id="set-free" type="checkbox" checked></label>
+        <label class="btn toggle-row"><span data-i18n="settings_bg_default">Fondo desenfocado activado por defecto</span><input id="set-backdrop" type="checkbox" checked></label>
+      </div>
+      <div class="actions">
+        <div class="spacer"></div>
+        <button id="set-close" class="btn subtle" type="button" data-i18n="cancel">Cancelar</button>
+        <button id="set-save" class="btn solid" type="button" data-i18n="settings_save">Guardar</button>
       </div>
     </div>
   </div>

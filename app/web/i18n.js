@@ -12,6 +12,19 @@ const DICT = {
     hide_library: "Ocultar la biblioteca",
     show_library: "Mostrar la biblioteca",
     lang_title: "Cambiar idioma (ES / EN)",
+    settings_title: "Ajustes",
+    settings_lib_hdr: "Carpeta de biblioteca",
+    settings_lib_tip: "Recomendado: un disco SSD con buen espacio libre (cada escena 3D ocupa ~15–40 MB y en SSD carga mucho más rápido).",
+    settings_lib_note: "Cambiarla no borra tu carpeta anterior; simplemente cambia la biblioteca activa.",
+    settings_browse: "Elegir…",
+    settings_enhance_hdr: "Mejora por defecto (fotos nuevas)",
+    settings_viewer_hdr: "Visor por defecto",
+    settings_free_default: "Empezar con modo «Libre» activado",
+    settings_bg_default: "Fondo desenfocado activado por defecto",
+    settings_save: "Guardar",
+    settings_saved: "Ajustes guardados",
+    settings_lib_switched: "Biblioteca cambiada a {dir}",
+    settings_pick_headless: "Escribe o pega la ruta de la carpeta directamente.",
     add_photos: "Añadir fotos",
     add_360: "Añadir 360°",
     stitch_btn: "Unir fotos (panorama)",
@@ -279,6 +292,19 @@ const DICT = {
     hide_library: "Hide library",
     show_library: "Show library",
     lang_title: "Switch language (ES / EN)",
+    settings_title: "Settings",
+    settings_lib_hdr: "Library folder",
+    settings_lib_tip: "Recommended: an SSD drive with plenty of free space (each 3D scene uses ~15–40 MB and loads much faster on an SSD).",
+    settings_lib_note: "Switching does not delete your previous folder; it simply changes the active library.",
+    settings_browse: "Browse…",
+    settings_enhance_hdr: "Default enhancement (new photos)",
+    settings_viewer_hdr: "Viewer defaults",
+    settings_free_default: "Start with Free mode ON",
+    settings_bg_default: "Blurred background ON by default",
+    settings_save: "Save",
+    settings_saved: "Settings saved",
+    settings_lib_switched: "Library switched to {dir}",
+    settings_pick_headless: "Type or paste the folder path directly.",
     add_photos: "Add photos",
     add_360: "Add 360°",
     stitch_btn: "Stitch photos (panorama)",
@@ -590,6 +616,10 @@ const BACKEND_EXACT_EN = {
   "360° · alineando y fusionando…": "360° · aligning and merging…",
   "No se encontraron píxeles válidos en la panorámica": "No valid pixels found in panorama",
   "Uniendo fotos · fusionando en 3D…": "Stitching photos · merging 3D…",
+  "Espera a que terminen las escenas en proceso antes de cambiar la biblioteca": "Wait for active scenes to finish before switching the library folder",
+  "Indica una ruta de carpeta válida": "Enter a valid folder path",
+  "La ruta de la biblioteca debe ser absoluta": "Library folder path must be an absolute path",
+  "No puedes usar una carpeta interna del programa como biblioteca": "Cannot use an internal app folder as the library",
   "Las fotos parecen sacadas desde posiciones distintas (se detectó desplazamiento lateral). Para unirlas, gira la cámara desde el mismo punto sin caminar.": "Photos appear to be taken from different camera positions (sideways motion detected). Rotate in place from the same spot without walking.",
 };
 
@@ -612,6 +642,7 @@ export function translateBackendText(text) {
     .replace(/^Nombre de carpeta no válido: «(.+?)»\..*$/, 'Invalid folder name: "$1"')
     .replace(/^No se pudo leer la imagen:/, "Could not read image:")
     .replace(/^No se pudo leer la primera foto:/, "Could not read first photo:")
+    .replace(/^No se puede escribir en esa carpeta:/, "Cannot write to that folder:")
     .replace(/^Se pueden unir como máximo (\d+) fotos.*$/, "At most $1 photos can be stitched at once")
     .replace(/^No hay suficiente solape para unir todas las fotos \(revisa: (.+?)\)\..*$/, "Not enough overlap to stitch all photos (check: $1). Use consecutive photos with ~30% overlap.")
     .replace(/^No se pudo usar (.+?): se usa (.+?)(, mucho más lenta)?$/, (_, a, b, slow) => `Could not use ${a}: using ${b}${slow ? " (much slower)" : ""}`)

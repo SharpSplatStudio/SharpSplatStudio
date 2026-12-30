@@ -1,5 +1,6 @@
 param(
   [Parameter(Mandatory = $true)][string]$Base,
+  [string]$LibraryDir = '',
   [switch]$SkipModels
 )
 
@@ -94,5 +95,15 @@ if ($SkipModels) {
 }
 
 Write-Host ''
+if ($LibraryDir) {
+  $defaultLib = Join-Path $Base 'library'
+  if (-not (Test-Path -LiteralPath $LibraryDir)) {
+    New-Item -ItemType Directory -Path $LibraryDir -Force | Out-Null
+  }
+  if ($LibraryDir.TrimEnd('\') -ine $defaultLib.TrimEnd('\')) {
+    & $py -c "import json, sys; from pathlib import Path; p=Path(sys.argv[1]); d=json.loads(p.read_text('utf-8-sig')) if p.exists() else {}; d['library_dir']=sys.argv[2]; p.write_text(json.dumps(d, indent=1), encoding='utf-8')" (Join-Path $Base 'settings.json') $LibraryDir
+    Write-Host "Library folder configured: $LibraryDir"
+  }
+}
 Write-Host 'SharpSplatStudio setup completed successfully!' -ForegroundColor Green
 exit 0
